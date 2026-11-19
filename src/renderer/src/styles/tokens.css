@@ -1,0 +1,122 @@
+/* Design tokens. Components use only these variables, never raw values.
+   Theme follows the OS (main sets nativeTheme.themeSource from settings, so the media query reflects the choice). */
+
+:root {
+  /* Type */
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', 'SF Mono', ui-monospace, Consolas, monospace;
+
+  --text-xs: 11px;
+  --text-sm: 12.5px;
+  --text-md: 13.5px;
+  --text-lg: 15px;
+  --text-xl: 19px;
+  --text-2xl: 26px;
+  --leading: 1.45;
+
+  /* Space (4px grid) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  --titlebar-h: 48px;
+  --content-w: 880px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 110ms;
+  --dur: 180ms;
+  --dur-slow: 320ms;
+
+  /* Color: light */
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #efefeb;
+  --surface-hover: #f0f0ec;
+  --surface-active: #e8e8e3;
+  --border: #e3e3dd;
+  --border-strong: #cfcfc7;
+  --text: #1c1c1a;
+  --text-2: #5d5d57;
+  --text-3: #8e8e86;
+  --text-on-accent: #ffffff;
+
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eeedfd;
+  --accent-text: #4338ca;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent);
+
+  --danger: #d03b3b;
+  --danger-soft: #fdeeee;
+  --warning: #b86e00;
+  --warning-soft: #fdf3e2;
+  --success: #1f8a4c;
+
+  /* Status */
+  --st-active: #1f9d55;
+  --st-idea: #8b5cf6;
+  --st-paused: #d48806;
+  --st-shipped: #2f7bf5;
+  --st-abandoned: #a3a39b;
+
+  --shadow-sm: 0 1px 2px rgba(20, 20, 15, 0.06);
+  --shadow-md: 0 4px 16px rgba(20, 20, 15, 0.08), 0 1px 3px rgba(20, 20, 15, 0.06);
+  --shadow-lg: 0 24px 64px rgba(20, 20, 15, 0.18), 0 4px 12px rgba(20, 20, 15, 0.08);
+  --overlay: rgba(28, 28, 26, 0.28);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413;
+    --surface: #1c1c1a;
+    --surface-2: #232321;
+    --surface-hover: #242422;
+    --surface-active: #2c2c29;
+    --border: #2d2d2a;
+    --border-strong: #3c3c38;
+    --text: #ededea;
+    --text-2: #a3a39b;
+    --text-3: #75756e;
+
+    --accent: #7c74ff;
+    --accent-hover: #8f88ff;
+    --accent-soft: #24223f;
+    --accent-text: #a59fff;
+
+    --danger: #ef6464;
+    --danger-soft: #3a1f1f;
+    --warning: #e8a33c;
+    --warning-soft: #33280f;
+    --success: #43c27a;
+
+    --st-active: #3ccf7a;
+    --st-idea: #a78bfa;
+    --st-paused: #f0b03a;
+    --st-shipped: #5b9bff;
+    --st-abandoned: #66665f;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+    --overlay: rgba(0, 0, 0, 0.5);
+
+    color-scheme: dark;
+  }
+}
