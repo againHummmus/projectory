@@ -1,0 +1,332 @@
+// Main-process implementation of the Api contract (src/shared/api.ts).
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { BrowserWindow, dialog, nativeTheme, shell } from 'electron';
+import { getActivity, mapLimit } from '../core/activity';
+import { createProjectFiles, detectStack } from '../core/detectors';
+import { readIdentity } from '../core/identity';
+import { defaultDataDir, pathKey } from '../core/paths';
+import { ProjectReader } from '../core/reader';
+import { scanForProjects } from '../core/scanner';
+import type { Store } from '../core/store';
+import type { Api, ApiEventName, ApiEvents } from '../shared/api';
+import { normalizeUrl } from '../shared/text';
+import type { ProjectActivity, ScanCandidate } from '../shared/types';
+import { pendingCrash, resolveCrash, writeCrash } from './crash';
+import { openInEditor } from './editor';
+import { createLinkPreviews } from './link-preview';
+import { connectMcp, getMcpStatus } from './mcp-connect';
+
+const ACTIVITY_TTL_MS = 30_000;
+
+export interface MainContext {
+  store: Store;
+  dbPath: string;
+  getWindow: () => BrowserWindow | null;
+  version: string;
+}
+
+export function createApi(ctx: MainContext): Api {
+  const { store } = ctx;
+
+  // Live activity cache: computed from git/disk, kept in memory only.
+  const activity = new Map<string, { value: ProjectActivity; at: number }>();
+  const cachedActivity: (dir: string) => Promise<ProjectActivity> = async (dir) => {
+    const key = pathKey(dir);
+    const hit = activity.get(key);
+    if (hit && Date.now() - hit.at < ACTIVITY_TTL_MS) return hit.value;
+    const value = await getActivity(dir);
+    activity.set(key, { value, at: Date.now() });
+    return value;
+  };
+  const reader = new ProjectReader(store, cachedActivity);
+  const linkPreview = createLinkPreviews(path.join(path.dirname(ctx.dbPath), 'link-previews.json'));
+
+  const emit = <E extends ApiEventName>(event: E, payload: ApiEvents[E]) => {
+    const win = ctx.getWindow();
+    if (win && !win.isDestroyed()) win.webContents.send(`event:${event}`, payload);
+  };
+  const changed = () => emit('projects:changed', null);
+
+  const activityByProjectId = (): Record<string, ProjectActivity> => {
+    const out: Record<string, ProjectActivity> = {};
+    for (const p of store.listProjects()) {
+      const hit = p.path ? activity.get(pathKey(p.path)) : undefined;
+      if (hit) out[p.id] = hit.value;
+    }
+    return out;
+  };
+
+  const candidate = (dir: string): ScanCandidate => {
+    const files = createProjectFiles(dir);
+    const id = readIdentity(files);
+    return { path: dir, name: id.name, description: id.description, stack: detectStack(files), known: !!store.findProjectByPath(dir) };
+  };
+
+  let scanAbort: AbortController | null = null;
+
+  const runScan = async (roots: string[], onProgress?: (dir: string, visited: number, found: ScanCandidate[]) => void) => {
+    scanAbort?.abort();
+    const ctrl = new AbortController();
+    scanAbort = ctrl;
+    const found: ScanCandidate[] = [];
+    let visited = 0;
+    let current = '';
+    for await (const dir of scanForProjects(roots, {
+      signal: ctrl.signal,
+      onDir: (d) => {
+        visited++;
+        current = d;
+      },
+    })) {
+      const c = candidate(dir);
+      found.push(c);
+      onProgress?.(current, visited, [c]);
+    }
+    onProgress?.(current, visited, []);
+    if (scanAbort === ctrl) scanAbort = null;
+    return found;
+  };
+
+  const requireProject = (id: string) => {
+    const p = store.getProject(id);
+    if (!p) throw new Error('Проект не найден');
+    return p;
+  };
+
+  return {
+    async getAppInfo() {
+      return { version: ctx.version, platform: process.platform, dbPath: ctx.dbPath, dataDir: defaultDataDir() };
+    },
+
+    // ----- roots -----
+    async listRoots() {
+      return store.listRoots();
+    },
+    async addRoots(paths) {
+      for (const p of paths) store.addRoot(p);
+      return store.listRoots();
+    },
+    async removeRoot(id) {
+      store.removeRoot(id);
+      return store.listRoots();
+    },
+    async pickFolders() {
+      const win = ctx.getWindow();
+      const opts: Electron.OpenDialogOptions = { properties: ['openDirectory', 'multiSelections'], title: 'Папки с проектами' };
+      const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      return res.canceled ? [] : res.filePaths;
+    },
+    async suggestRoots() {
+      const home = os.homedir();
+      const candidates = [
+        path.join(home, 'Projects'),
+        path.join(home, 'projects'),
+        path.join(home, 'Developer'),
+        path.join(home, 'dev'),
+        path.join(home, 'code'),
+        path.join(home, 'src'),
+        path.join(home, 'repos'),
+        path.join(home, 'Documents', 'GitHub'),
+        path.join(home, 'Documents', 'Projects'),
+        path.join(home, 'source', 'repos'),
+        ...(process.platform === 'win32' ? ['C:\\Projects', 'C:\\dev', 'C:\\code', 'D:\\Projects'] : []),
+      ];
+      const seen = new Set<string>();
+      return candidates.filter((c) => {
+        const key = pathKey(c);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        try {
+          return fs.statSync(c).isDirectory();
+        } catch {
+          return false;
+        }
+      });
+    },
+
+    // ----- scanning -----
+    async startScan(paths) {
+      let lastSent = 0;
+      let pending: ScanCandidate[] = [];
+      return runScan(paths, (dir, visited, found) => {
+        pending.push(...found);
+        const now = Date.now();
+        if (found.length || now - lastSent > 60) {
+          emit('scan:progress', { currentDir: dir, dirsVisited: visited, found: pending, done: false });
+          pending = [];
+          lastSent = now;
+        }
+      }).finally(() => emit('scan:progress', { currentDir: '', dirsVisited: 0, found: pending, done: true }));
+    },
+    async cancelScan() {
+      scanAbort?.abort();
+    },
+    async importProjects(selected, rejected) {
+      for (const p of selected) {
+        store.unignorePath(p);
+        if (!store.findProjectByPath(p)) store.createProject({ path: p });
+      }
+      for (const p of rejected) if (!store.findProjectByPath(p)) store.ignorePath(p);
+      changed();
+    },
+    async rescanRoots() {
+      const roots = store.listRoots().map((r) => r.path).filter((p) => fs.existsSync(p));
+      if (!roots.length) return 0;
+      const ignored = store.ignoredKeys();
+      let added = 0;
+      for (const c of await runScan(roots)) {
+        if (!c.known && !ignored.has(pathKey(c.path))) {
+          store.createProject({ path: c.path });
+          added++;
+        }
+      }
+      if (added) changed();
+      return added;
+    },
+
+    // ----- projects -----
+    async listProjects() {
+      return reader.listSummaries(activityByProjectId());
+    },
+    async refreshActivity() {
+      const projects = store.listProjects().filter((p) => p.path && fs.existsSync(p.path));
+      let batch: Record<string, ProjectActivity> = {};
+      let lastFlush = Date.now();
+      await mapLimit(projects, 8, async (p) => {
+        activity.delete(pathKey(p.path!));
+        // Await first: `batch[p.id] = await x` would capture the old batch object before a flush swaps it.
+        const value = await cachedActivity(p.path!);
+        batch[p.id] = value;
+        if (Date.now() - lastFlush > 120) {
+          emit('activity', batch);
+          batch = {};
+          lastFlush = Date.now();
+        }
+      });
+      if (Object.keys(batch).length) emit('activity', batch);
+    },
+    async getProject(id) {
+      return reader.getDetail(id);
+    },
+    async createProject({ name }) {
+      const p = store.createProject({ name: name.trim() || 'Новая идея', status: 'idea' });
+      changed();
+      return p;
+    },
+    async updateProject(id, patch) {
+      store.updateProject(id, patch);
+      changed();
+    },
+    async deleteProject(id) {
+      const p = store.getProject(id);
+      if (p?.path) store.ignorePath(p.path); // don't bring it back on the next rescan
+      store.deleteProject(id);
+      changed();
+    },
+    async relinkProject(id) {
+      requireProject(id);
+      const win = ctx.getWindow();
+      const opts: Electron.OpenDialogOptions = { properties: ['openDirectory'], title: 'Папка проекта' };
+      const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      if (res.canceled || !res.filePaths[0]) return false;
+      const other = store.findProjectByPath(res.filePaths[0]);
+      if (other && other.id !== id) throw new Error('Эта папка уже привязана к другому проекту');
+      store.unignorePath(res.filePaths[0]);
+      store.setProjectPath(id, res.filePaths[0]);
+      changed();
+      return true;
+    },
+    async unlinkProject(id) {
+      const p = requireProject(id);
+      if (p.path) store.ignorePath(p.path);
+      store.setProjectPath(id, null);
+      changed();
+    },
+
+    // ----- services & decisions -----
+    async addService(projectId, input) {
+      requireProject(projectId);
+      const s = store.addService(projectId, input);
+      changed();
+      return s;
+    },
+    async updateService(id, patch) {
+      store.updateService(id, patch);
+      changed();
+    },
+    async deleteService(id) {
+      store.deleteService(id);
+      changed();
+    },
+    async addDecision(projectId, input) {
+      requireProject(projectId);
+      const d = store.addDecision(projectId, input);
+      changed();
+      return d;
+    },
+    async updateDecision(id, patch) {
+      store.updateDecision(id, patch);
+      changed();
+    },
+    async deleteDecision(id) {
+      store.deleteDecision(id);
+      changed();
+    },
+
+    // ----- actions -----
+    async openInEditor(id) {
+      const p = requireProject(id);
+      if (!p.path) return { ok: false, error: 'У проекта нет папки' };
+      if (!fs.existsSync(p.path)) return { ok: false, error: 'Папка проекта не найдена' };
+      return openInEditor(p.path, store.getSettings());
+    },
+    async revealFolder(id) {
+      const p = requireProject(id);
+      if (p.path) await shell.openPath(p.path);
+    },
+    async openUrl(url) {
+      const safe = normalizeUrl(url);
+      if (safe) await shell.openExternal(safe);
+    },
+    async openDataFolder() {
+      await shell.openPath(defaultDataDir());
+    },
+    async getLinkPreview(url) {
+      if (!store.getSettings().linkPreviews) return null;
+      return linkPreview(url);
+    },
+
+    // ----- settings -----
+    async getSettings() {
+      return store.getSettings();
+    },
+    async updateSettings(patch) {
+      const s = store.updateSettings(patch);
+      if (patch.theme) nativeTheme.themeSource = patch.theme;
+      return s;
+    },
+
+    // ----- MCP -----
+    async getMcpStatus() {
+      return getMcpStatus(ctx.dbPath);
+    },
+    async connectMcp(target) {
+      return connectMcp(target, ctx.dbPath);
+    },
+
+    // ----- errors -----
+    async reportRendererError(message, stack) {
+      const err = new Error(message);
+      err.stack = stack;
+      writeCrash('renderer', err);
+    },
+    async getPendingCrash() {
+      return store.getSettings().crashReports ? pendingCrash() : null;
+    },
+    async resolveCrash(id, send) {
+      await resolveCrash(id, send);
+    },
+  };
+}
