@@ -1,0 +1,21 @@
+appId: dev.projectorganizer.app
+productName: Project Organizer
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+# The MCP server runs outside the app window (Claude launches it), keep it as a plain file.
+asarUnpack:
+  - out/mcp/**
+win:
+  target: [nsis]
+  artifactName: ${productName}-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: [dmg]
+  category: public.app-category.developer-tools
