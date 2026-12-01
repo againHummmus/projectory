@@ -65,7 +65,7 @@ async function get(url: string, accept: string, timeoutMs = 8000): Promise<Respo
   return fetch(url, {
     redirect: 'follow',
     signal: AbortSignal.timeout(timeoutMs),
-    headers: { 'User-Agent': UA, Accept: accept, 'Accept-Language': 'ru,en;q=0.8' },
+    headers: { 'User-Agent': UA, Accept: accept, 'Accept-Language': 'en' },
   });
 }
 

@@ -18,12 +18,12 @@ let dbPath: string;
 function seed(file: string) {
   const store = new Store(openDatabase(file));
   const glisk = store.createProject({ path: path.join(FIXTURES, 'next-app') });
-  store.updateProject(glisk.id, { name: 'Glisk', nextStep: 'Доделать оплату', prodUrl: 'https://glisk.app' });
-  store.addService(glisk.id, { name: 'Supabase', url: '', mcpId: 'qwertyuiop', purpose: 'База и авторизация' });
-  store.addDecision(glisk.id, { decision: 'Auth через Supabase', why: 'База уже там', rejected: 'Clerk', decidedAt: '2026-10-01' });
+  store.updateProject(glisk.id, { name: 'Glisk', nextStep: 'Finish payments', prodUrl: 'https://glisk.app' });
+  store.addService(glisk.id, { name: 'Supabase', url: '', mcpId: 'qwertyuiop', purpose: 'Database and auth' });
+  store.addDecision(glisk.id, { decision: 'Auth via Supabase', why: 'The database is already there', rejected: 'Clerk', decidedAt: '2026-10-01' });
   const carrot = store.createProject({ path: path.join(FIXTURES, 'expo-app') });
   store.updateProject(carrot.id, { status: 'paused' });
-  store.createProject({ name: 'Трекер привычек' });
+  store.createProject({ name: 'Habit tracker' });
   store.close();
 }
 
@@ -71,7 +71,7 @@ describe('MCP tools', () => {
     const client = await connectInMemory();
     const card = JSON.parse(textOf(await client.callTool({ name: 'get_project', arguments: { project: 'glisk' } })));
     expect(card.name).toBe('Glisk');
-    expect(card.next_step).toBe('Доделать оплату');
+    expect(card.next_step).toBe('Finish payments');
     expect(card.services[0]).toMatchObject({ name: 'Supabase', mcp_id: 'qwertyuiop' });
     expect(card.decisions[0].rejected).toBe('Clerk');
     expect(card.stack[0].main).toBe('Next.js 15');

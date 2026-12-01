@@ -92,7 +92,7 @@ export function StackChips({ stack, max = 3 }: { stack: StackInfo[]; max?: numbe
 }
 
 export function Spinner({ size = 16 }: { size?: number }) {
-  return <Loader2 className="spin" size={size} aria-label="Загрузка" />;
+  return <Loader2 className="spin" size={size} aria-label="Loading" />;
 }
 
 export function EmptyState({
@@ -181,7 +181,7 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
 }
 
 /** One-click copy with a check-mark confirmation and a toast. */
-export function CopyButton({ value, label = 'Скопировать', toast = 'Скопировано' }: { value: string; label?: string; toast?: string }) {
+export function CopyButton({ value, label = 'Copy', toast = 'Copied' }: { value: string; label?: string; toast?: string }) {
   const [done, setDone] = useState(false);
   const { show } = useToast();
   useEffect(() => {
@@ -213,8 +213,8 @@ export function SecretWarning({ value }: { value: string }) {
     <div className="secret-warning" role="alert">
       <TriangleAlert size={14} />
       <span>
-        Похоже на секрет: {kind}. Claude видит всё, что есть в карточке, поэтому секреты здесь не храним. Лучше дать
-        ссылку на запись в менеджере паролей или имя переменной окружения.
+        Looks like a secret: {kind}. Claude sees everything in the card, so secrets don’t belong here. Link to the entry
+        in your password manager or name the environment variable instead.
       </span>
     </div>
   );
@@ -296,7 +296,7 @@ export function InlineText({
         type="button"
         className={`inline-text ${className} ${shown ? '' : 'inline-text--empty'}`}
         onClick={() => setEditing(true)}
-        aria-label={`${ariaLabel}: изменить`}
+        aria-label={`${ariaLabel}: edit`}
         style={viewTransitionName ? { viewTransitionName } : undefined}
       >
         {shown || placeholder}

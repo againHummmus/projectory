@@ -192,7 +192,7 @@ export function Dialog({
 export function useConfirm() {
   const [state, setState] = useState<{ title: string; text: string; action: string; resolve: (v: boolean) => void } | null>(null);
   const confirm = useCallback(
-    (title: string, text: string, action = 'Удалить') => new Promise<boolean>((resolve) => setState({ title, text, action, resolve })),
+    (title: string, text: string, action = 'Delete') => new Promise<boolean>((resolve) => setState({ title, text, action, resolve })),
     [],
   );
   const close = (v: boolean) => {
@@ -207,7 +207,7 @@ export function useConfirm() {
       <p className="dialog__text">{state?.text}</p>
       <div className="dialog__actions">
         <button className="btn btn--secondary btn--md" onClick={() => close(false)}>
-          <span className="btn__label">Отмена</span>
+          <span className="btn__label">Cancel</span>
         </button>
         <button className="btn btn--danger btn--md" data-autofocus onClick={() => close(true)}>
           <span className="btn__label">{state?.action}</span>

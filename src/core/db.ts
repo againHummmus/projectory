@@ -73,9 +73,9 @@ const MIGRATIONS: Migration[] = [
   // v2: only the production link stays on the project; design / database / tracker links become services.
   (db) => {
     const kinds = [
-      ['link_design', 'Дизайн'],
-      ['link_database', 'База данных'],
-      ['link_tracker', 'Трекер'],
+      ['link_design', 'Design'],
+      ['link_database', 'Database'],
+      ['link_tracker', 'Tracker'],
     ] as const;
     const rows = db.prepare('SELECT id, link_design, link_database, link_tracker FROM projects').all() as Record<string, string>[];
     const nextPos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM services WHERE project_id = ?');

@@ -104,8 +104,8 @@ export function ProjectCard({
   if (detail === null) {
     return (
       <div className="page page--center">
-        <EmptyState title="Проект не найден" actions={<Button onClick={onBack}>К списку</Button>}>
-          Возможно, его удалили в другом окне.
+        <EmptyState title="Project not found" actions={<Button onClick={onBack}>Back to list</Button>}>
+          It may have been deleted in another window.
         </EmptyState>
       </div>
     );
@@ -119,7 +119,7 @@ export function ProjectCard({
       {confirmElement}
       <div className="card-top">
         <button className="back" onClick={onBack}>
-          <ArrowLeft size={15} /> Проекты <Kbd subtle>Esc</Kbd>
+          <ArrowLeft size={15} /> Projects <Kbd subtle>Esc</Kbd>
         </button>
       </div>
 
@@ -130,8 +130,8 @@ export function ProjectCard({
             className="card-title"
             value={p.record.name ?? ''}
             fallback={p.name}
-            placeholder="Название"
-            ariaLabel="Название"
+            placeholder="Name"
+            ariaLabel="Name"
             onSave={(v) => update({ name: v || null })}
             viewTransitionName="project-title"
           />
@@ -139,8 +139,8 @@ export function ProjectCard({
             className="card-desc"
             value={p.record.description ?? ''}
             fallback={p.description}
-            placeholder="Описание в одну строку"
-            ariaLabel="Описание"
+            placeholder="One-line description"
+            ariaLabel="Description"
             onSave={(v) => update({ description: v || null })}
           />
           <div className="card-meta">
@@ -167,9 +167,9 @@ export function ProjectCard({
           {p.folderState === 'ok' && (
             <>
               <Button variant="primary" icon={<Code2 size={15} />} kbd={`${modKey}+O`} onClick={() => onOpenEditor(id)}>
-                Открыть в {editorLabel}
+                Open in {editorLabel}
               </Button>
-              <IconButton label="Показать папку" onClick={() => void api.revealFolder(id)}>
+              <IconButton label="Show folder" onClick={() => void api.revealFolder(id)}>
                 <FolderOpen size={16} />
               </IconButton>
             </>
@@ -180,41 +180,41 @@ export function ProjectCard({
               ...(p.folderState !== 'none'
                 ? [
                     {
-                      label: 'Указать другую папку',
+                      label: 'Choose another folder',
                       icon: <FolderOpen size={14} />,
                       onSelect: () => void run(() => api.relinkProject(id)),
                     },
                     {
-                      label: 'Отвязать папку',
+                      label: 'Unlink folder',
                       icon: <Unlink size={14} />,
-                      onSelect: () => void run(() => api.unlinkProject(id), 'Папка отвязана'),
+                      onSelect: () => void run(() => api.unlinkProject(id), 'Folder unlinked'),
                     },
                   ]
                 : [
                     {
-                      label: 'Привязать папку',
+                      label: 'Link folder',
                       icon: <FolderOpen size={14} />,
                       onSelect: () => void run(() => api.relinkProject(id)),
                     },
                   ]),
               {
-                label: 'Удалить проект',
+                label: 'Delete project',
                 icon: <Trash2 size={14} />,
                 danger: true,
                 onSelect: async () => {
                   const ok = await confirm(
-                    `Удалить «${p.name}»?`,
-                    'Карточка, сервисы и журнал решений будут удалены. Папка на диске останется нетронутой.',
+                    `Delete “${p.name}”?`,
+                    'The card, services and decision log will be deleted. The folder on disk stays untouched.',
                   );
                   if (ok) {
-                    await run(() => api.deleteProject(id), 'Проект удалён');
+                    await run(() => api.deleteProject(id), 'Project deleted');
                     onBack();
                   }
                 },
               },
             ]}
             trigger={(t) => (
-              <IconButton label="Ещё" {...t}>
+              <IconButton label="More" {...t}>
                 <MoreHorizontal size={16} />
               </IconButton>
             )}
@@ -226,36 +226,36 @@ export function ProjectCard({
         <div className="banner banner--warning">
           <FolderX size={16} />
           <div className="banner__text">
-            <strong>Папка не найдена.</strong> Её переместили, переименовали или удалили:{' '}
+            <strong>Folder not found.</strong> It was moved, renamed or deleted:{' '}
             <span className="mono">{p.path}</span>
           </div>
           <Button size="sm" onClick={() => void run(() => api.relinkProject(id))}>
-            Указать новое место
+            Choose new location
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => void run(() => api.unlinkProject(id), 'Теперь это проект без папки')}>
-            Оставить без папки
+          <Button size="sm" variant="ghost" onClick={() => void run(() => api.unlinkProject(id), 'This project now has no folder')}>
+            Keep without a folder
           </Button>
         </div>
       )}
 
-      {/* ---------- Что делать ---------- */}
+      {/* ---------- What to do ---------- */}
       <NextStep value={p.nextStep} onSave={(v) => update({ nextStep: v })} />
 
       {p.git && (p.git.changedFiles > 0 || !!p.git.ahead) && <Uncommitted detail={p} />}
 
-      {/* ---------- Где что ---------- */}
+      {/* ---------- Where things are ---------- */}
       <ProdLink value={p.record.prodUrl} onSave={(v) => update({ prodUrl: v })} />
 
       <Services projectId={id} services={p.services} run={run} confirm={confirm} />
 
-      {/* ---------- Что было ---------- */}
+      {/* ---------- What happened ---------- */}
       <GitSection detail={p} onRelink={() => void run(() => api.relinkProject(id))} />
       <Decisions projectId={id} decisions={p.decisions} run={run} confirm={confirm} />
 
       {p.path && p.folderState === 'ok' && (
         <div className="card-path">
           <span className="mono">{p.path}</span>
-          <CopyButton value={p.path} label="Скопировать путь" toast="Путь скопирован" />
+          <CopyButton value={p.path} label="Copy path" toast="Path copied" />
         </div>
       )}
     </div>
@@ -279,15 +279,15 @@ function NextStep({ value, onSave }: { value: string; onSave: (v: string) => voi
   return (
     <section className={`next-step ${focused ? 'next-step--focused' : ''} ${draft ? '' : 'next-step--empty'}`}>
       <div className="next-step__label">
-        Следующий шаг
+        Next step
         <span className={`saved ${saved ? 'saved--on' : ''}`}>
-          <Check size={12} /> сохранено
+          <Check size={12} /> saved
         </span>
       </div>
       <AutoTextarea
         className="next-step__input"
         value={draft}
-        placeholder="Что сделать, когда вернёшься к проекту? Например: «Доделать экран оплаты, начать с ошибки валидации»"
+        placeholder="What to do when you come back to the project? For example: “Finish the payment screen, start with the validation error”"
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);
@@ -300,7 +300,7 @@ function NextStep({ value, onSave }: { value: string; onSave: (v: string) => voi
         onKeyDown={(e) => {
           if (e.key === 'Escape') (e.target as HTMLTextAreaElement).blur();
         }}
-        aria-label="Следующий шаг"
+        aria-label="Next step"
       />
     </section>
   );
@@ -346,7 +346,7 @@ function ProdLink({ value, onSave }: { value: string; onSave: (v: string) => voi
         url={url}
         onOpen={() => void api.openUrl(url)}
         actions={
-          <IconButton label="Изменить" size="sm" onClick={() => setEditing(true)}>
+          <IconButton label="Edit" size="sm" onClick={() => setEditing(true)}>
             <Pencil size={13} />
           </IconButton>
         }
@@ -356,7 +356,7 @@ function ProdLink({ value, onSave }: { value: string; onSave: (v: string) => voi
     body = (
       <div className="link">
         <span className="link__value link__value--text">{value}</span>
-        <IconButton label="Изменить" size="sm" className="link__edit" onClick={() => setEditing(true)}>
+        <IconButton label="Edit" size="sm" className="link__edit" onClick={() => setEditing(true)}>
           <Pencil size={13} />
         </IconButton>
       </div>
@@ -364,7 +364,7 @@ function ProdLink({ value, onSave }: { value: string; onSave: (v: string) => voi
   } else {
     body = (
       <button className="link link--empty link__add" onClick={() => setEditing(true)}>
-        <Plus size={13} /> Ссылка на прод
+        <Plus size={13} /> Prod link
       </button>
     );
   }
@@ -372,7 +372,7 @@ function ProdLink({ value, onSave }: { value: string; onSave: (v: string) => voi
   return (
     <section className="section">
       <h2 className="section__title">
-        <Globe size={14} /> Прод
+        <Globe size={14} /> Prod
       </h2>
       {body}
     </section>
@@ -382,12 +382,12 @@ function ProdLink({ value, onSave }: { value: string; onSave: (v: string) => voi
 // ---------- Uncommitted changes ----------
 
 const CHANGE_LABEL: Record<GitChangeKind, string> = {
-  modified: 'изменён',
-  added: 'новый',
-  untracked: 'новый',
-  deleted: 'удалён',
-  renamed: 'переименован',
-  conflict: 'конфликт',
+  modified: 'modified',
+  added: 'new',
+  untracked: 'new',
+  deleted: 'deleted',
+  renamed: 'renamed',
+  conflict: 'conflict',
 };
 
 function Uncommitted({ detail: p }: { detail: ProjectDetail }) {
@@ -402,12 +402,12 @@ function Uncommitted({ detail: p }: { detail: ProjectDetail }) {
         <FileDiff size={16} />
         <strong>
           {g.changedFiles > 0
-            ? `${g.changedFiles} ${plural(g.changedFiles, 'файл не закоммичен', 'файла не закоммичено', 'файлов не закоммичено')}`
-            : 'Всё закоммичено'}
+            ? `${g.changedFiles} ${plural(g.changedFiles, 'uncommitted file', 'uncommitted files')}`
+            : 'Everything committed'}
         </strong>
         {!!g.ahead && (
           <span className="uncommitted__ahead">
-            <Upload size={13} /> {g.ahead} {plural(g.ahead, 'коммит не запушен', 'коммита не запушено', 'коммитов не запушено')}
+            <Upload size={13} /> {g.ahead} {plural(g.ahead, 'unpushed commit', 'unpushed commits')}
           </span>
         )}
         {g.branch && <span className="uncommitted__branch mono">{g.branch}</span>}
@@ -426,7 +426,7 @@ function Uncommitted({ detail: p }: { detail: ProjectDetail }) {
       )}
       {rest > 0 && !all && g.changes.length > LIMIT && (
         <button className="uncommitted__more" onClick={() => setAll(true)}>
-          Показать ещё {Math.min(rest, g.changes.length - shown.length)}
+          Show {Math.min(rest, g.changes.length - shown.length)}
         </button>
       )}
     </section>
@@ -447,12 +447,12 @@ function Services({ projectId, services, run, confirm }: { projectId: string; se
   return (
     <section className="section">
       <h2 className="section__title">
-        <Server size={14} /> Сервисы
+        <Server size={14} /> Services
         {services.length > 0 && <span className="section__count">{services.length}</span>}
         <span className="section__spacer" />
         {!adding && services.length > 0 && (
           <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => setAdding(true)}>
-            Добавить
+            Add
           </Button>
         )}
       </h2>
@@ -460,13 +460,13 @@ function Services({ projectId, services, run, confirm }: { projectId: string; se
       {services.length === 0 && !adding && (
         <div className="hint-box">
           <p>
-            Это то, что делает Claude умнее. Дизайн в Figma, база, трекер, хостинг: укажите ссылку, зачем каждый сервис и
-            его ID для MCP.
-            Например: Supabase, project id <span className="mono">abcd1234</span>, «база и авторизация». Тогда на вопрос «где
-            база?» Claude сам пойдёт в подключённый Supabase MCP.
+            This is what makes Claude smarter. Design in Figma, database, tracker, hosting: add a link, what each service is for
+            and its MCP ID.
+            For example: Supabase, project id <span className="mono">abcd1234</span>, “database and auth”. Then when asked “where is
+            the database?” Claude goes straight to the connected Supabase MCP.
           </p>
           <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)}>
-            Добавить сервис
+            Add service
           </Button>
         </div>
       )}
@@ -478,7 +478,7 @@ function Services({ projectId, services, run, confirm }: { projectId: string; se
               <ServiceForm
                 key={s.id}
                 initial={s}
-                submitLabel="Сохранить"
+                submitLabel="Save"
                 onCancel={() => setEditingId(null)}
                 onSubmit={async (v) => {
                   await run(() => api.updateService(s.id, v));
@@ -491,8 +491,8 @@ function Services({ projectId, services, run, confirm }: { projectId: string; se
                 service={s}
                 onEdit={() => setEditingId(s.id)}
                 onDelete={async () => {
-                  if (await confirm(`Удалить сервис «${s.name}»?`, 'Claude перестанет видеть его ID и назначение.')) {
-                    await run(() => api.deleteService(s.id), 'Сервис удалён');
+                  if (await confirm(`Delete service “${s.name}”?`, 'Claude will no longer see its ID and purpose.')) {
+                    await run(() => api.deleteService(s.id), 'Service deleted');
                   }
                 }}
               />
@@ -504,10 +504,10 @@ function Services({ projectId, services, run, confirm }: { projectId: string; se
       {adding && (
         <ServiceForm
           initial={EMPTY_SERVICE}
-          submitLabel="Добавить"
+          submitLabel="Add"
           onCancel={() => setAdding(false)}
           onSubmit={async (v) => {
-            await run(() => api.addService(projectId, v), 'Сервис добавлен');
+            await run(() => api.addService(projectId, v), 'Service added');
             setAdding(false);
           }}
         />
@@ -527,11 +527,11 @@ function ServiceRow({ service: s, onEdit, onDelete }: { service: Service; onEdit
                   <div className="service__name">
                     {url ? (
                       <button className="service__link" onClick={() => void api.openUrl(url)} title={url}>
-                        {s.name || 'Без названия'}
+                        {s.name || 'Untitled'}
                         <ExternalLink size={12} />
                       </button>
                     ) : (
-                      s.name || 'Без названия'
+                      s.name || 'Untitled'
                     )}
                     {s.purpose && <span className="service__purpose">{s.purpose}</span>}
                   </div>
@@ -551,19 +551,19 @@ function ServiceRow({ service: s, onEdit, onDelete }: { service: Service; onEdit
                 {preview?.image ? <img className="service__thumb" src={preview.image} alt="" /> : <span />}
                 {s.mcpId ? (
                   <div className="service__id">
-                    <span className="mono" title="ID для MCP">
+                    <span className="mono" title="MCP ID">
                       {s.mcpId}
                     </span>
-                    <CopyButton value={s.mcpId} label="Скопировать ID" toast="ID скопирован" />
+                    <CopyButton value={s.mcpId} label="Copy ID" toast="ID copied" />
                   </div>
                 ) : (
-                  <span className="service__id service__id--empty">нет ID</span>
+                  <span className="service__id service__id--empty">no ID</span>
                 )}
                 <div className="service__actions">
-                  <IconButton label="Изменить" size="sm" onClick={onEdit}>
+                  <IconButton label="Edit" size="sm" onClick={onEdit}>
                     <Pencil size={13} />
                   </IconButton>
-                  <IconButton label="Удалить" size="sm" onClick={onDelete}>
+                  <IconButton label="Delete" size="sm" onClick={onDelete}>
                     <Trash2 size={13} />
                   </IconButton>
                 </div>
@@ -607,19 +607,19 @@ function ServiceForm({
     >
       <div className="form__grid">
         <label className="field">
-          <span className="field__label">Название</span>
+          <span className="field__label">Name</span>
           <input className="input" autoFocus value={v.name} onChange={set('name')} placeholder="Supabase" />
         </label>
         <label className="field">
-          <span className="field__label">ID для MCP</span>
+          <span className="field__label">MCP ID</span>
           <input className="input mono" value={v.mcpId} onChange={set('mcpId')} placeholder="project id, team id…" />
         </label>
         <label className="field field--wide">
-          <span className="field__label">Зачем</span>
-          <input className="input" value={v.purpose} onChange={set('purpose')} placeholder="База данных и авторизация" />
+          <span className="field__label">Purpose</span>
+          <input className="input" value={v.purpose} onChange={set('purpose')} placeholder="Database and auth" />
         </label>
         <label className="field field--wide">
-          <span className="field__label">Ссылка</span>
+          <span className="field__label">Link</span>
           <input
             className="input"
             value={v.url}
@@ -636,7 +636,7 @@ function ServiceForm({
       <SecretWarning value={`${v.mcpId} ${v.url} ${v.purpose} ${v.name}`} />
       <div className="form__actions">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Отмена
+          Cancel
         </Button>
         <Button type="submit" variant="primary" loading={busy} disabled={!v.name.trim()}>
           {submitLabel}
@@ -653,23 +653,23 @@ function GitSection({ detail: p, onRelink }: { detail: ProjectDetail; onRelink: 
   if (p.folderState === 'none') {
     body = (
       <div className="muted-row">
-        <CircleDashed size={14} /> У проекта пока нет папки.
+        <CircleDashed size={14} /> This project has no folder yet.
         <Button size="sm" variant="ghost" onClick={onRelink}>
-          Привязать папку
+          Link folder
         </Button>
       </div>
     );
   } else if (p.folderState === 'missing') {
     body = (
       <div className="muted-row">
-        <FolderX size={14} /> Папка не найдена, git недоступен.
+        <FolderX size={14} /> Folder not found, git is unavailable.
       </div>
     );
   } else if (!p.git) {
     body = (
       <div className="muted-row">
-        <GitBranch size={14} /> {p.activity?.hasGit ? 'Не удалось прочитать репозиторий. Установлен ли git?' : 'Нет git-репозитория.'}
-        {p.activity?.lastActivity && <span className="muted-row__aside">Файлы менялись {relativeTime(p.activity.lastActivity)}</span>}
+        <GitBranch size={14} /> {p.activity?.hasGit ? 'Could not read the repository. Is git installed?' : 'No git repository.'}
+        {p.activity?.lastActivity && <span className="muted-row__aside">Files changed {relativeTime(p.activity.lastActivity)}</span>}
       </div>
     );
   } else {
@@ -684,8 +684,8 @@ function GitSection({ detail: p, onRelink }: { detail: ProjectDetail; onRelink: 
           )}
           <span className={`git-changes ${g.changedFiles ? 'git-changes--dirty' : ''}`}>
             {g.changedFiles
-              ? `${g.changedFiles} ${plural(g.changedFiles, 'незакоммиченный файл', 'незакоммиченных файла', 'незакоммиченных файлов')}`
-              : 'Всё закоммичено'}
+              ? `${g.changedFiles} ${plural(g.changedFiles, 'uncommitted file', 'uncommitted files')}`
+              : 'Everything committed'}
           </span>
           {g.webUrl && (
             <button className="git-remote" onClick={() => void api.openUrl(g.webUrl!)}>
@@ -705,7 +705,7 @@ function GitSection({ detail: p, onRelink }: { detail: ProjectDetail; onRelink: 
             ))}
           </ol>
         ) : (
-          <div className="muted-row">Коммитов ещё нет.</div>
+          <div className="muted-row">No commits yet.</div>
         )}
       </>
     );
@@ -728,12 +728,12 @@ function Decisions({ projectId, decisions, run, confirm }: { projectId: string; 
   return (
     <section className="section">
       <h2 className="section__title">
-        <Scale size={14} /> Журнал решений
+        <Scale size={14} /> Decision log
         {decisions.length > 0 && <span className="section__count">{decisions.length}</span>}
         <span className="section__spacer" />
         {!adding && decisions.length > 0 && (
           <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => setAdding(true)}>
-            Записать решение
+            Log a decision
           </Button>
         )}
       </h2>
@@ -741,10 +741,10 @@ function Decisions({ projectId, decisions, run, confirm }: { projectId: string; 
       {adding && (
         <DecisionForm
           initial={{ decision: '', why: '', rejected: '', decidedAt: todayIso() }}
-          submitLabel="Записать"
+          submitLabel="Log"
           onCancel={() => setAdding(false)}
           onSubmit={async (v) => {
-            await run(() => api.addDecision(projectId, v), 'Решение записано');
+            await run(() => api.addDecision(projectId, v), 'Decision logged');
             setAdding(false);
           }}
         />
@@ -752,9 +752,9 @@ function Decisions({ projectId, decisions, run, confirm }: { projectId: string; 
 
       {decisions.length === 0 && !adding ? (
         <div className="hint-box">
-          <p>Что решили, почему и что отвергли. Через месяц вы и Claude не будете спорить с собой прошлым.</p>
+          <p>What you decided, why, and what you rejected. A month from now neither you nor Claude will argue with your past self.</p>
           <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)}>
-            Записать решение
+            Log a decision
           </Button>
         </div>
       ) : (
@@ -764,7 +764,7 @@ function Decisions({ projectId, decisions, run, confirm }: { projectId: string; 
               <li key={d.id}>
                 <DecisionForm
                   initial={d}
-                  submitLabel="Сохранить"
+                  submitLabel="Save"
                   onCancel={() => setEditingId(null)}
                   onSubmit={async (v) => {
                     await run(() => api.updateDecision(d.id, v));
@@ -779,26 +779,26 @@ function Decisions({ projectId, decisions, run, confirm }: { projectId: string; 
                   <div className="decision__what">{d.decision}</div>
                   {d.why && (
                     <div className="decision__line">
-                      <span className="decision__key">Почему</span>
+                      <span className="decision__key">Why</span>
                       {d.why}
                     </div>
                   )}
                   {d.rejected && (
                     <div className="decision__line">
-                      <span className="decision__key">Отвергли</span>
+                      <span className="decision__key">Rejected</span>
                       {d.rejected}
                     </div>
                   )}
                 </div>
                 <div className="decision__actions">
-                  <IconButton label="Изменить" size="sm" onClick={() => setEditingId(d.id)}>
+                  <IconButton label="Edit" size="sm" onClick={() => setEditingId(d.id)}>
                     <Pencil size={13} />
                   </IconButton>
                   <IconButton
-                    label="Удалить"
+                    label="Delete"
                     size="sm"
                     onClick={async () => {
-                      if (await confirm('Удалить решение?', d.decision)) await run(() => api.deleteDecision(d.id), 'Решение удалено');
+                      if (await confirm('Delete decision?', d.decision)) await run(() => api.deleteDecision(d.id), 'Decision deleted');
                     }}
                   >
                     <Trash2 size={13} />
@@ -852,19 +852,19 @@ function DecisionForm({
     >
       <div className="form__grid">
         <label className="field field--wide">
-          <span className="field__label">Что решили</span>
-          <AutoTextarea autoFocus className="input" value={v.decision} onChange={(e) => setV({ ...v, decision: e.target.value })} placeholder="Авторизация через Supabase Auth" />
+          <span className="field__label">Decision</span>
+          <AutoTextarea autoFocus className="input" value={v.decision} onChange={(e) => setV({ ...v, decision: e.target.value })} placeholder="Auth via Supabase Auth" />
         </label>
         <label className="field field--wide">
-          <span className="field__label">Почему</span>
-          <AutoTextarea className="input" value={v.why} onChange={(e) => setV({ ...v, why: e.target.value })} placeholder="База уже в Supabase, не нужен ещё один сервис" />
+          <span className="field__label">Why</span>
+          <AutoTextarea className="input" value={v.why} onChange={(e) => setV({ ...v, why: e.target.value })} placeholder="The database is already in Supabase, no need for another service" />
         </label>
         <label className="field">
-          <span className="field__label">Что отвергли</span>
-          <input className="input" value={v.rejected} onChange={(e) => setV({ ...v, rejected: e.target.value })} placeholder="Clerk: дорого на нашем объёме" />
+          <span className="field__label">Rejected</span>
+          <input className="input" value={v.rejected} onChange={(e) => setV({ ...v, rejected: e.target.value })} placeholder="Clerk: too expensive at our volume" />
         </label>
         <label className="field">
-          <span className="field__label">Дата</span>
+          <span className="field__label">Date</span>
           <input className="input" type="date" value={v.decidedAt} onChange={(e) => setV({ ...v, decidedAt: e.target.value || todayIso() })} />
         </label>
       </div>
@@ -874,7 +874,7 @@ function DecisionForm({
           <Kbd subtle>{modKey}+Enter</Kbd>
         </span>
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Отмена
+          Cancel
         </Button>
         <Button type="submit" variant="primary" loading={busy} disabled={!v.decision.trim()}>
           {submitLabel}

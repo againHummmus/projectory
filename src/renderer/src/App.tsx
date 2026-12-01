@@ -51,7 +51,7 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
   const { show } = useToast();
 
   const go = useCallback((r: Route) => withTransition(() => setRoute(r)), []);
-  const editorLabel = EDITOR_LABELS[settings.editor] === 'Своя команда' ? 'редакторе' : EDITOR_LABELS[settings.editor];
+  const editorLabel = settings.editor === 'custom' ? 'editor' : EDITOR_LABELS[settings.editor];
 
   const openEditor = useCallback(
     async (id: string) => {
@@ -64,7 +64,7 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
   const rescan = useCallback(async () => {
     try {
       const added = await api.rescanRoots();
-      show(added ? `Найдено новых проектов: ${added}` : 'Новых проектов нет');
+      show(added ? `New projects found: ${added}` : 'No new projects');
     } catch (err) {
       show(errorMessage(err), 'danger');
     }
@@ -74,7 +74,7 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
   useEffect(() => {
     void api
       .rescanRoots()
-      .then((added) => added && show(`${plural(added, 'Найден', 'Найдено', 'Найдено')} ${added} ${plural(added, 'новый проект', 'новых проекта', 'новых проектов')}`))
+      .then((added) => added && show(`Found ${added} ${plural(added, 'new project', 'new projects')}`))
       .catch(() => {});
     void api.getPendingCrash().then(setCrash);
   }, []);
@@ -97,14 +97,14 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
   );
 
   const crumb =
-    route.name === 'project' ? projects?.find((p) => p.id === route.id)?.name : route.name === 'settings' ? 'Настройки' : null;
+    route.name === 'project' ? projects?.find((p) => p.id === route.id)?.name : route.name === 'settings' ? 'Settings' : null;
 
   return (
     <div className="app">
       <header className={`titlebar ${isMac ? 'titlebar--mac' : ''}`}>
         <button className="titlebar__brand" onClick={() => go({ name: 'list' })}>
           <span className="logo" aria-hidden />
-          Проекты
+          Projects
           {projects && route.name === 'list' && <span className="titlebar__count">{projects.length}</span>}
         </button>
         {crumb && (
@@ -116,14 +116,14 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
         <div className="titlebar__spacer" />
         <button className="titlebar__search" onClick={() => setPaletteOpen(true)}>
           <Command size={13} />
-          Быстрый переход
+          Quick switch
           <Kbd subtle>{modKey}+K</Kbd>
         </button>
         <button
           className={`titlebar__icon ${route.name === 'settings' ? 'titlebar__icon--on' : ''}`}
           onClick={() => go(route.name === 'settings' ? { name: 'list' } : { name: 'settings' })}
-          aria-label="Настройки"
-          title={`Настройки (${modKey}+,)`}
+          aria-label="Settings"
+          title={`Settings (${modKey}+,)`}
         >
           <SettingsIcon size={16} />
         </button>
@@ -171,17 +171,17 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
 
       <Dialog open={!!crash} onClose={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))} labelledBy="crash-title">
         <h2 id="crash-title" className="dialog__title">
-          В прошлый раз приложение упало
+          The app crashed last time
         </h2>
         <p className="dialog__text">
-          Можно отправить отчёт: откроется GitHub с готовым текстом, вы увидите всё, что уходит, до отправки. Путь к домашней
-          папке уже вырезан.
+          You can send a report: GitHub opens with the text filled in, and you see everything before it is sent. Your home
+          folder path is already stripped out.
         </p>
         <pre className="crash-preview">{crash?.text.slice(0, 600)}</pre>
         <div className="dialog__actions">
-          <Button onClick={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))}>Не отправлять</Button>
+          <Button onClick={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))}>Don’t send</Button>
           <Button variant="primary" data-autofocus onClick={() => crash && void api.resolveCrash(crash.id, true).then(() => setCrash(null))}>
-            Открыть отчёт
+            Open report
           </Button>
         </div>
       </Dialog>
@@ -202,22 +202,22 @@ function NewIdeaDialog({ open, onClose, onCreated }: { open: boolean; onClose: (
   return (
     <Dialog open={open} onClose={onClose} labelledBy="new-title" className="dialog--small">
       <h2 id="new-title" className="dialog__title">
-        Новая идея
+        New idea
       </h2>
-      <p className="dialog__text">Проект без папки. Папку можно привязать позже, когда начнёте писать код.</p>
+      <p className="dialog__text">A project without a folder. You can link one later, once you start writing code.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void create();
         }}
       >
-        <input className="input input--lg" data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Название" />
+        <input className="input input--lg" data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
         <div className="dialog__actions">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Отмена
+            Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!name.trim()}>
-            Создать
+            Create
           </Button>
         </div>
       </form>
@@ -238,11 +238,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
     return (
       <div className="app-loading">
         <div className="empty">
-          <div className="empty__title">Что-то сломалось</div>
-          <div className="empty__text">Отчёт сохранён локально. Данные в порядке: они хранятся отдельно от интерфейса.</div>
+          <div className="empty__title">Something broke</div>
+          <div className="empty__text">The report was saved locally. Your data is fine: it is stored separately from the UI.</div>
           <div className="empty__actions">
             <Button variant="primary" onClick={() => location.reload()}>
-              Перезапустить окно
+              Reload window
             </Button>
           </div>
         </div>

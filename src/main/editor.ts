@@ -40,9 +40,9 @@ function runDetached(command: string): Promise<boolean> {
 export async function openInEditor(dir: string, settings: Settings): Promise<ActionResult> {
   if (settings.editor === 'custom') {
     const tpl = settings.customEditorCommand.trim();
-    if (!tpl) return { ok: false, error: 'Команда редактора не задана. Укажите её в настройках.' };
+    if (!tpl) return { ok: false, error: 'No editor command set. Add one in Settings.' };
     const cmd = tpl.includes('{path}') ? tpl.split('{path}').join(quote(dir)) : `${tpl} ${quote(dir)}`;
-    return (await runDetached(cmd)) ? { ok: true } : { ok: false, error: `Команда не запустилась: ${tpl}` };
+    return (await runDetached(cmd)) ? { ok: true } : { ok: false, error: `The command failed to start: ${tpl}` };
   }
 
   const editor = EDITORS[settings.editor];
@@ -55,7 +55,7 @@ export async function openInEditor(dir: string, settings: Settings): Promise<Act
   } catch {
     return {
       ok: false,
-      error: `Не получилось открыть ${EDITOR_LABELS[settings.editor]}. Проверьте, что он установлен, или выберите другой редактор в настройках.`,
+      error: `Could not open ${EDITOR_LABELS[settings.editor]}. Make sure it is installed, or pick another editor in Settings.`,
     };
   }
 }

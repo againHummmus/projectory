@@ -6,15 +6,15 @@ import { useToast } from '../ui/overlay';
 import { Button, CopyButton, Spinner } from '../ui/primitives';
 
 const TARGETS: { id: McpTarget; title: string; text: string }[] = [
-  { id: 'code', title: 'Claude Code', text: 'Во всех сессиях, в любом репозитории' },
-  { id: 'desktop', title: 'Claude Desktop', text: 'В приложении Claude для компьютера' },
+  { id: 'code', title: 'Claude Code', text: 'In every session, in any repository' },
+  { id: 'desktop', title: 'Claude Desktop', text: 'In the Claude desktop app' },
 ];
 
 const STATE_LABEL: Record<McpConnectionState, string> = {
-  connected: 'Подключено',
-  outdated: 'Нужно обновить',
-  'not-connected': 'Не подключено',
-  'not-installed': 'Не установлен',
+  connected: 'Connected',
+  outdated: 'Needs update',
+  'not-connected': 'Not connected',
+  'not-installed': 'Not installed',
 };
 
 export function McpConnect({ compact }: { compact?: boolean }) {
@@ -34,7 +34,7 @@ export function McpConnect({ compact }: { compact?: boolean }) {
     setBusy(t);
     const res = await api.connectMcp(t);
     setBusy(null);
-    if (res.ok) show(res.message ?? 'Подключено');
+    if (res.ok) show(res.message ?? 'Connected');
     else {
       show(res.error, 'danger');
       setShowManual(true);
@@ -61,18 +61,18 @@ export function McpConnect({ compact }: { compact?: boolean }) {
               <div className="mcp-target__title">{t.title}</div>
               <div className="mcp-target__sub">
                 {state === 'outdated'
-                  ? 'Приложение переехало, путь в конфиге устарел'
+                  ? 'The app has moved, the path in the config is out of date'
                   : state === 'connected'
-                    ? 'Claude видит ваши проекты'
+                    ? 'Claude sees your projects'
                     : state === 'not-installed' && t.id === 'desktop'
-                      ? 'Приложение Claude Desktop не найдено на этом компьютере'
+                      ? 'The Claude Desktop app was not found on this computer'
                       : t.text}
               </div>
             </div>
             <span className={`mcp-target__state mcp-target__state--${state}`}>{STATE_LABEL[state]}</span>
             {state === 'not-installed' && t.id === 'desktop' ? null : state === 'connected' ? (
               <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} loading={busy === t.id} onClick={() => void connect(t.id)}>
-                Переподключить
+                Reconnect
               </Button>
             ) : (
               <Button
@@ -81,7 +81,7 @@ export function McpConnect({ compact }: { compact?: boolean }) {
                 loading={busy === t.id}
                 onClick={() => void connect(t.id)}
               >
-                {state === 'outdated' ? 'Обновить' : 'Подключить'}
+                {state === 'outdated' ? 'Update' : 'Connect'}
               </Button>
             )}
           </div>
@@ -89,29 +89,29 @@ export function McpConnect({ compact }: { compact?: boolean }) {
       })}
 
       <button className="mcp__manual-toggle" onClick={() => setShowManual((s) => !s)}>
-        {showManual ? 'Скрыть ручную настройку' : 'Другой клиент или ручная настройка'}
+        {showManual ? 'Hide manual setup' : 'Another client or manual setup'}
       </button>
       {showManual && (
         <div className="mcp__manual">
           <div className="code-block">
             <div className="code-block__head">
-              Claude Code, в терминале
-              <CopyButton value={status.codeCommand} label="Скопировать команду" />
+              Claude Code, in a terminal
+              <CopyButton value={status.codeCommand} label="Copy command" />
             </div>
             <pre>{status.codeCommand}</pre>
           </div>
           <div className="code-block">
             <div className="code-block__head">
-              JSON для любого MCP-клиента
-              <CopyButton value={status.snippet} label="Скопировать JSON" />
+              JSON for any MCP client
+              <CopyButton value={status.snippet} label="Copy JSON" />
             </div>
             <pre>{status.snippet}</pre>
           </div>
         </div>
       )}
       <p className="mcp__note">
-        Только чтение. Claude видит карточки проектов и ничего не может в них изменить. Секретов в приложении нет, данные не
-        покидают компьютер.
+        Read-only. Claude sees your project cards and cannot change anything in them. The app holds no secrets, and your data
+        never leaves your computer.
       </p>
     </div>
   );

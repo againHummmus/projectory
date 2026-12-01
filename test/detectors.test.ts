@@ -64,7 +64,7 @@ describe('identity', () => {
   it('takes name and description from package.json', () => {
     expect(readIdentity(createProjectFiles(fx('next-app')))).toEqual({
       name: 'glisk',
-      description: 'Лендинг и кабинет Glisk',
+      description: 'Glisk landing and dashboard',
     });
   });
 

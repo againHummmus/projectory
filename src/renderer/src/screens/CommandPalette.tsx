@@ -43,9 +43,9 @@ export function CommandPalette({
 
   const cmds: Command[] = useMemo(
     () => [
-      { id: 'new', label: 'Новая идея (проект без папки)', icon: <Lightbulb size={15} />, run: commands.newIdea },
-      { id: 'rescan', label: 'Пересканировать папки', icon: <RefreshCw size={15} />, run: commands.rescan },
-      { id: 'settings', label: 'Настройки', icon: <Settings size={15} />, run: commands.settings },
+      { id: 'new', label: 'New idea (project without a folder)', icon: <Lightbulb size={15} />, run: commands.newIdea },
+      { id: 'rescan', label: 'Rescan folders', icon: <RefreshCw size={15} />, run: commands.rescan },
+      { id: 'settings', label: 'Settings', icon: <Settings size={15} />, run: commands.settings },
     ],
     [commands],
   );
@@ -87,7 +87,7 @@ export function CommandPalette({
         <input
           data-autofocus
           className="palette__input"
-          placeholder="Проект или команда…"
+          placeholder="Project or command…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -97,17 +97,17 @@ export function CommandPalette({
             else return;
             e.preventDefault();
           }}
-          aria-label="Быстрый переход"
+          aria-label="Quick switch"
         />
       </div>
       <div className="palette__list" role="listbox" ref={listRef}>
-        {items.length === 0 && <div className="palette__empty">Ничего не нашлось</div>}
+        {items.length === 0 && <div className="palette__empty">Nothing found</div>}
         {items.map((item, i) => {
           const isActive = i === active;
           const first = i === 0 || items[i - 1].kind !== item.kind;
           return (
             <div key={item.kind === 'project' ? item.project.id : item.command.id}>
-              {first && <div className="palette__group">{item.kind === 'project' ? 'Проекты' : 'Команды'}</div>}
+              {first && <div className="palette__group">{item.kind === 'project' ? 'Projects' : 'Commands'}</div>}
               <div
                 role="option"
                 aria-selected={isActive}
@@ -144,13 +144,13 @@ export function CommandPalette({
       </div>
       <div className="palette__footer">
         <span>
-          <Kbd subtle>Enter</Kbd> карточка
+          <Kbd subtle>Enter</Kbd> card
         </span>
         <span>
-          <Kbd subtle>{modKey}+Enter</Kbd> открыть в редакторе
+          <Kbd subtle>{modKey}+Enter</Kbd> open in editor
         </span>
         <span>
-          <Kbd subtle>Esc</Kbd> закрыть
+          <Kbd subtle>Esc</Kbd> close
         </span>
       </div>
     </Dialog>

@@ -1,15 +1,15 @@
-const rtf = new Intl.RelativeTimeFormat('ru', { numeric: 'auto' });
-const dateFmt = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' });
-const dateFmtYear = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short', year: 'numeric' });
+const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const dateFmt = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' });
+const dateFmtYear = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' });
 
-/** "только что", "5 мин назад", "вчера", "3 недели назад". */
+/** "just now", "5 minutes ago", "yesterday", "3 weeks ago". */
 export function relativeTime(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return '';
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return '';
   const sec = Math.round((t - now) / 1000);
   const abs = Math.abs(sec);
-  if (abs < 60) return 'только что';
+  if (abs < 60) return 'just now';
   if (abs < 3600) return rtf.format(Math.round(sec / 60), 'minute');
   if (abs < 86400) return rtf.format(Math.round(sec / 3600), 'hour');
   if (abs < 86400 * 7) return rtf.format(Math.round(sec / 86400), 'day');
@@ -30,13 +30,9 @@ export function daysSince(iso: string | null | undefined): number {
   return (Date.now() - Date.parse(iso)) / 86400000;
 }
 
-/** 1 файл, 2 файла, 5 файлов */
-export function plural(n: number, one: string, few: string, many: string): string {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
+/** 1 file, 2 files */
+export function plural(n: number, one: string, other: string): string {
+  return n === 1 ? one : other;
 }
 
 /** C:\Users\me\Projects\glisk -> ~\Projects\glisk is not possible in the renderer; shorten the middle instead. */

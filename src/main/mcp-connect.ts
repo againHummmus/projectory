@@ -181,13 +181,13 @@ function mergeServerEntry(file: string, cfg: LaunchConfig, extra: Record<string,
 
 function connectDesktop(cfg: LaunchConfig): ActionResult {
   const file = desktopConfigPath();
-  if (!file) return { ok: false, error: 'Claude Desktop не найден на этом компьютере.' };
+  if (!file) return { ok: false, error: 'Claude Desktop was not found on this computer.' };
   try {
     if (mergeServerEntry(file, cfg))
-      return { ok: false, error: 'Конфиг Claude Desktop повреждён (невалидный JSON). Поправьте его вручную или скопируйте настройки ниже.' };
-    return { ok: true, message: 'Готово. Полностью закройте Claude Desktop (и в трее) и откройте снова.' };
+      return { ok: false, error: 'The Claude Desktop config is corrupted (invalid JSON). Fix it by hand or copy the settings below.' };
+    return { ok: true, message: 'Done. Fully quit Claude Desktop (including the tray icon) and open it again.' };
   } catch (err) {
-    return { ok: false, error: `Не удалось записать конфиг Claude Desktop: ${(err as Error).message}` };
+    return { ok: false, error: `Could not write the Claude Desktop config: ${(err as Error).message}` };
   }
 }
 
@@ -217,7 +217,7 @@ function run(command: string, args: string[]): Promise<{ code: number | null; ou
 }
 
 async function connectCode(cfg: LaunchConfig): Promise<ActionResult> {
-  const done: ActionResult = { ok: true, message: 'Готово. Новые сессии Claude Code увидят проекты.' };
+  const done: ActionResult = { ok: true, message: 'Done. New Claude Code sessions will see your projects.' };
   const cli = findClaudeCli();
   if (cli) {
     // Remove a stale entry first; "add" refuses to overwrite.
@@ -225,17 +225,17 @@ async function connectCode(cfg: LaunchConfig): Promise<ActionResult> {
     const env = Object.entries(cfg.env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
     const res = await run(cli, ['mcp', 'add', '--scope', 'user', SERVER_NAME, ...env, '--', cfg.command, ...cfg.args]);
     if (res.code === 0) return done;
-    if (!fs.existsSync(claudeCodeConfigPath())) return { ok: false, error: `Claude Code вернул ошибку: ${res.output.trim().slice(0, 300)}` };
+    if (!fs.existsSync(claudeCodeConfigPath())) return { ok: false, error: `Claude Code returned an error: ${res.output.trim().slice(0, 300)}` };
   }
   // No CLI (or it failed): user-scope servers live in ~/.claude.json, which is what `claude mcp add --scope user` edits.
   if (!fs.existsSync(claudeCodeConfigPath()))
-    return { ok: false, error: 'Claude Code не найден. Установите его или выполните команду ниже вручную.' };
+    return { ok: false, error: 'Claude Code was not found. Install it or run the command below by hand.' };
   try {
     if (mergeServerEntry(claudeCodeConfigPath(), cfg, { type: 'stdio' }))
-      return { ok: false, error: 'Файл ~/.claude.json повреждён (невалидный JSON). Выполните команду ниже вручную.' };
+      return { ok: false, error: '~/.claude.json is corrupted (invalid JSON). Run the command below by hand.' };
     return done;
   } catch (err) {
-    return { ok: false, error: `Не удалось записать настройки Claude Code: ${(err as Error).message}` };
+    return { ok: false, error: `Could not write the Claude Code settings: ${(err as Error).message}` };
   }
 }
 

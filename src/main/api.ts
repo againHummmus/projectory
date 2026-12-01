@@ -91,7 +91,7 @@ export function createApi(ctx: MainContext): Api {
 
   const requireProject = (id: string) => {
     const p = store.getProject(id);
-    if (!p) throw new Error('Проект не найден');
+    if (!p) throw new Error('Project not found');
     return p;
   };
 
@@ -114,7 +114,7 @@ export function createApi(ctx: MainContext): Api {
     },
     async pickFolders() {
       const win = ctx.getWindow();
-      const opts: Electron.OpenDialogOptions = { properties: ['openDirectory', 'multiSelections'], title: 'Папки с проектами' };
+      const opts: Electron.OpenDialogOptions = { properties: ['openDirectory', 'multiSelections'], title: 'Project folders' };
       const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       return res.canceled ? [] : res.filePaths;
     },
@@ -211,7 +211,7 @@ export function createApi(ctx: MainContext): Api {
       return reader.getDetail(id);
     },
     async createProject({ name }) {
-      const p = store.createProject({ name: name.trim() || 'Новая идея', status: 'idea' });
+      const p = store.createProject({ name: name.trim() || 'New idea', status: 'idea' });
       changed();
       return p;
     },
@@ -228,11 +228,11 @@ export function createApi(ctx: MainContext): Api {
     async relinkProject(id) {
       requireProject(id);
       const win = ctx.getWindow();
-      const opts: Electron.OpenDialogOptions = { properties: ['openDirectory'], title: 'Папка проекта' };
+      const opts: Electron.OpenDialogOptions = { properties: ['openDirectory'], title: 'Project folder' };
       const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       if (res.canceled || !res.filePaths[0]) return false;
       const other = store.findProjectByPath(res.filePaths[0]);
-      if (other && other.id !== id) throw new Error('Эта папка уже привязана к другому проекту');
+      if (other && other.id !== id) throw new Error('This folder is already linked to another project');
       store.unignorePath(res.filePaths[0]);
       store.setProjectPath(id, res.filePaths[0]);
       changed();
@@ -278,8 +278,8 @@ export function createApi(ctx: MainContext): Api {
     // ----- actions -----
     async openInEditor(id) {
       const p = requireProject(id);
-      if (!p.path) return { ok: false, error: 'У проекта нет папки' };
-      if (!fs.existsSync(p.path)) return { ok: false, error: 'Папка проекта не найдена' };
+      if (!p.path) return { ok: false, error: 'The project has no folder' };
+      if (!fs.existsSync(p.path)) return { ok: false, error: 'Project folder not found' };
       return openInEditor(p.path, store.getSettings());
     },
     async revealFolder(id) {

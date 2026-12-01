@@ -4,20 +4,20 @@ export const STATUSES = ['active', 'idea', 'paused', 'shipped', 'abandoned'] as 
 export type ProjectStatus = (typeof STATUSES)[number];
 
 export const STATUS_LABELS: Record<ProjectStatus, string> = {
-  idea: 'Идея',
-  active: 'В работе',
-  paused: 'На паузе',
-  shipped: 'Выпущен',
-  abandoned: 'Заброшен',
+  idea: 'Idea',
+  active: 'Active',
+  paused: 'Paused',
+  shipped: 'Shipped',
+  abandoned: 'Abandoned',
 };
 
 /** Group titles in the list (plural). */
 export const STATUS_GROUP_LABELS: Record<ProjectStatus, string> = {
-  active: 'В работе',
-  idea: 'Идеи',
-  paused: 'На паузе',
-  shipped: 'Выпущены',
-  abandoned: 'Заброшены',
+  active: 'Active',
+  idea: 'Ideas',
+  paused: 'Paused',
+  shipped: 'Shipped',
+  abandoned: 'Abandoned',
 };
 
 /** What is stored in SQLite. Everything computable from disk is NOT stored. */
@@ -158,7 +158,7 @@ export const EDITOR_LABELS: Record<EditorId, string> = {
   vscode: 'VS Code',
   cursor: 'Cursor',
   windsurf: 'Windsurf',
-  custom: 'Своя команда',
+  custom: 'Custom command',
 };
 
 export type ThemeSetting = 'system' | 'light' | 'dark';

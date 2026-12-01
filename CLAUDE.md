@@ -1,7 +1,7 @@
 # Project Organizer
 
 Desktop app (Electron + React + TypeScript) that shows all of the user's projects in one window and exposes them
-to Claude through a local read-only MCP server. UI is in Russian.
+to Claude through a local read-only MCP server. UI is in English.
 
 **Scope rule:** v1 = five things (project list, project card, services, decision log, read-only MCP). Do not add
 features outside this list (tasks, time tracking, cloud, MCP write, design tokens editor, people, domains…) unless the

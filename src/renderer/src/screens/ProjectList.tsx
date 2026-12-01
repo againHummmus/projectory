@@ -20,7 +20,7 @@ interface Group {
   items: ProjectSummary[];
 }
 
-const NO_FOLDER = 'Без папки';
+const NO_FOLDER = 'No folder';
 
 /** Most recent first; abandoned projects sink to the bottom of a folder. */
 function sortProjects(list: ProjectSummary[]): ProjectSummary[] {
@@ -45,7 +45,7 @@ function buildGroups(list: ProjectSummary[], by: GroupBy): Group[] {
     m.set(k, [...(m.get(k) ?? []), p]);
   }
   return [...m.entries()]
-    .sort(([a], [b]) => (a === NO_FOLDER ? 1 : b === NO_FOLDER ? -1 : a.localeCompare(b, 'ru', { sensitivity: 'base' })))
+    .sort(([a], [b]) => (a === NO_FOLDER ? 1 : b === NO_FOLDER ? -1 : a.localeCompare(b, 'en', { sensitivity: 'base' })))
     .map(([key, items]) => ({ key, label: key, items: sortProjects(items) }));
 }
 
@@ -165,19 +165,19 @@ export function ProjectList({
       <div className="page page--center">
         <EmptyState
           icon={<FolderSearch size={28} />}
-          title="Пока ни одного проекта"
+          title="No projects yet"
           actions={
             <>
               <Button variant="primary" icon={<FolderSearch size={15} />} onClick={onAddFolders}>
-                Указать папки с проектами
+                Choose project folders
               </Button>
               <Button icon={<Lightbulb size={15} />} onClick={onNew}>
-                Записать идею
+                Jot down an idea
               </Button>
             </>
           }
         >
-          Укажите, где лежат ваши проекты, и приложение найдёт их само. Или запишите идею, у которой ещё нет папки.
+          Point to where your projects live and the app finds them on its own. Or jot down an idea that has no folder yet.
         </EmptyState>
       </div>
     );
@@ -193,7 +193,7 @@ export function ProjectList({
           <input
             ref={searchRef}
             className="search__input"
-            placeholder="Поиск по проектам, сервисам, решениям"
+            placeholder="Search projects, services, decisions"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -211,22 +211,22 @@ export function ProjectList({
                 onOpen(current.id);
               }
             }}
-            aria-label="Поиск"
+            aria-label="Search"
           />
           {query ? (
-            <IconButton label="Очистить" size="sm" onClick={() => setQuery('')}>
+            <IconButton label="Clear" size="sm" onClick={() => setQuery('')}>
               <X size={14} />
             </IconButton>
           ) : (
             <Kbd subtle>/</Kbd>
           )}
         </div>
-        <Button icon={<Plus size={15} />} onClick={onNew} title={`Новый проект без папки (${modKey}+N)`}>
-          Идея
+        <Button icon={<Plus size={15} />} onClick={onNew} title={`New project without a folder (${modKey}+N)`}>
+          Idea
         </Button>
       </div>
 
-      <div className="filters" role="toolbar" aria-label="Фильтры">
+      <div className="filters" role="toolbar" aria-label="Filters">
         {(['all', ...STATUSES] as Filter[]).map((f) =>
           f === 'all' || counts[f] ? (
             <button
@@ -235,7 +235,7 @@ export function ProjectList({
               onClick={() => setFilter(filter === f && f !== 'all' ? 'all' : f)}
             >
               {f !== 'all' && <StatusDot status={f} size={7} />}
-              {f === 'all' ? 'Все' : STATUS_GROUP_LABELS[f]}
+              {f === 'all' ? 'All' : STATUS_GROUP_LABELS[f]}
               <span className="filter__count">{counts[f]}</span>
             </button>
           ) : null,
@@ -249,11 +249,11 @@ export function ProjectList({
           ))}
         <span className="filters__spacer" />
         <Segmented<GroupBy>
-          label="Группировать"
+          label="Group by"
           value={groupBy}
           options={[
-            { value: 'folder', label: 'По папкам' },
-            { value: 'status', label: 'По статусу' },
+            { value: 'folder', label: 'Folder' },
+            { value: 'status', label: 'Status' },
           ]}
           onChange={onGroupBy}
         />
@@ -263,7 +263,7 @@ export function ProjectList({
         <EmptyState
           compact
           icon={<Search size={22} />}
-          title={query ? `Ничего не нашлось по «${query}»` : 'В этом фильтре пусто'}
+          title={query ? `Nothing found for “${query}”` : 'Nothing in this filter'}
           actions={
             <Button
               size="sm"
@@ -273,7 +273,7 @@ export function ProjectList({
                 setStack(null);
               }}
             >
-              Сбросить фильтры
+              Reset filters
             </Button>
           }
         />
@@ -281,7 +281,7 @@ export function ProjectList({
         <div
           className="project-list"
           role="listbox"
-          aria-label="Проекты"
+          aria-label="Projects"
           ref={listRef}
           onMouseMove={() => keyboard && setKeyboard(false)}
         >
@@ -321,16 +321,16 @@ export function ProjectList({
       <div className="list-footer">
         <span>
           <Kbd subtle>↑</Kbd>
-          <Kbd subtle>↓</Kbd> выбрать
+          <Kbd subtle>↓</Kbd> select
         </span>
         <span>
-          <Kbd subtle>Enter</Kbd> карточка
+          <Kbd subtle>Enter</Kbd> card
         </span>
         <span>
-          <Kbd subtle>{modKey}+O</Kbd> открыть в редакторе
+          <Kbd subtle>{modKey}+O</Kbd> open in editor
         </span>
         <span>
-          <Kbd subtle>{modKey}+K</Kbd> быстрый переход
+          <Kbd subtle>{modKey}+K</Kbd> quick switch
         </span>
       </div>
     </div>
@@ -371,12 +371,12 @@ function ProjectRow({
           </span>
           {p.folderState === 'missing' && (
             <Chip tone="warning" title={p.path ?? ''}>
-              <FolderX size={11} /> папка пропала
+              <FolderX size={11} /> folder missing
             </Chip>
           )}
           {p.folderState === 'none' && p.status !== 'idea' && (
             <Chip>
-              <CircleDashed size={11} /> без папки
+              <CircleDashed size={11} /> no folder
             </Chip>
           )}
         </div>
@@ -389,15 +389,15 @@ function ProjectRow({
             <span>{p.nextStep}</span>
           </>
         ) : (
-          <span>Следующий шаг не задан</span>
+          <span>No next step</span>
         )}
       </div>
       <div className="row__stack">
         <StackChips stack={p.stack} max={2} />
       </div>
-      <div className={`row__meta ${stale ? 'row__meta--stale' : ''}`} title={last ? new Date(last).toLocaleString('ru') : undefined}>
+      <div className={`row__meta ${stale ? 'row__meta--stale' : ''}`} title={last ? new Date(last).toLocaleString('en') : undefined}>
         {p.activity?.changedFiles ? (
-          <span className="row__dirty" title={`${p.activity.changedFiles} ${plural(p.activity.changedFiles, 'незакоммиченный файл', 'незакоммиченных файла', 'незакоммиченных файлов')}`}>
+          <span className="row__dirty" title={`${p.activity.changedFiles} ${plural(p.activity.changedFiles, 'uncommitted file', 'uncommitted files')}`}>
             <GitBranch size={11} />
             {p.activity.changedFiles}
           </span>
@@ -407,7 +407,7 @@ function ProjectRow({
       <div className="row__actions">
         {p.folderState === 'ok' && (
           <IconButton
-            label="Открыть в редакторе"
+            label="Open in editor"
             size="sm"
             onClick={(e) => {
               e.stopPropagation();

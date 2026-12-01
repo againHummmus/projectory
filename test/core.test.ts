@@ -61,7 +61,7 @@ describe('store', () => {
     expect(p.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(p.status).toBe('active');
     expect(p.createdAt).toBe(p.updatedAt);
-    const idea = store.createProject({ name: 'Идея' });
+    const idea = store.createProject({ name: 'Idea' });
     expect(idea.status).toBe('idea');
     expect(idea.path).toBeNull();
   });
@@ -75,7 +75,7 @@ describe('store', () => {
 
   it('updates fields, empty overrides fall back to auto', () => {
     const p = store.createProject({ path: path.join(FIXTURES, 'next-app') });
-    store.updateProject(p.id, { name: 'Glisk', nextStep: 'Починить логин', prodUrl: 'glisk.app' });
+    store.updateProject(p.id, { name: 'Glisk', nextStep: 'Fix login', prodUrl: 'glisk.app' });
     let r = store.getProject(p.id)!;
     expect(r.name).toBe('Glisk');
     expect(r.prodUrl).toBe('glisk.app');
@@ -87,9 +87,9 @@ describe('store', () => {
 
   it('keeps services ordered and cascades deletes', () => {
     const p = store.createProject({ name: 'x' });
-    store.addService(p.id, { name: 'Supabase', url: '', mcpId: 'abcd1234', purpose: 'База и auth' });
-    store.addService(p.id, { name: 'Vercel', url: '', mcpId: '', purpose: 'Хостинг' });
-    store.addDecision(p.id, { decision: 'Supabase', why: 'Быстро', rejected: 'Firebase', decidedAt: '2026-11-01' });
+    store.addService(p.id, { name: 'Supabase', url: '', mcpId: 'abcd1234', purpose: 'Database and auth' });
+    store.addService(p.id, { name: 'Vercel', url: '', mcpId: '', purpose: 'Hosting' });
+    store.addDecision(p.id, { decision: 'Supabase', why: 'Fast', rejected: 'Firebase', decidedAt: '2026-11-01' });
     expect(store.listServices(p.id).map((s) => s.name)).toEqual(['Supabase', 'Vercel']);
     store.deleteProject(p.id);
     expect(store.listServices()).toEqual([]);
@@ -115,11 +115,11 @@ describe('reader', () => {
     store = new Store(openDatabase(':memory:'));
     reader = new ProjectReader(store, noActivity);
     const glisk = store.createProject({ path: path.join(FIXTURES, 'next-app') });
-    store.addService(glisk.id, { name: 'Supabase', url: 'https://supabase.com/dashboard/project/qwerty', mcpId: 'qwertyuiop', purpose: 'Основная база и авторизация' });
-    store.addDecision(glisk.id, { decision: 'Auth через Supabase', why: 'Уже есть база', rejected: 'Clerk, слишком дорого', decidedAt: '2026-10-02' });
+    store.addService(glisk.id, { name: 'Supabase', url: 'https://supabase.com/dashboard/project/qwerty', mcpId: 'qwertyuiop', purpose: 'Main database and auth' });
+    store.addDecision(glisk.id, { decision: 'Auth via Supabase', why: 'Already have the database', rejected: 'Clerk, too expensive', decidedAt: '2026-10-02' });
     store.createProject({ path: path.join(FIXTURES, 'astro-site') });
     store.createProject({ path: path.join(FIXTURES, 'gone-folder') });
-    store.createProject({ name: 'Трекер привычек' });
+    store.createProject({ name: 'Habit tracker' });
   });
   afterEach(() => store.close());
 
@@ -129,12 +129,12 @@ describe('reader', () => {
     expect(byName.glisk.stack[0].label).toBe('Next.js 15');
     expect(byName.glisk.keywords).toContain('qwertyuiop');
     expect(byName['gone-folder'].folderState).toBe('missing');
-    expect(byName['Трекер привычек'].folderState).toBe('none');
+    expect(byName['Habit tracker'].folderState).toBe('none');
   });
 
   it('resolves projects by partial and case-insensitive names', () => {
     expect(reader.resolve('GLISK').project?.name).toBe('glisk');
-    expect(reader.resolve('трекер').project?.name).toBe('Трекер привычек');
+    expect(reader.resolve('tracker').project?.name).toBe('Habit tracker');
     expect(reader.resolve('zzz').project).toBeNull();
   });
 
@@ -182,8 +182,8 @@ describe('migration v2: links become services', () => {
     expect(store.getProject('p1')?.prodUrl).toBe('glisk.app');
     expect(store.listServices('p1').map((s) => [s.name, s.purpose, s.url])).toEqual([
       ['Supabase', '', ''],
-      ['Figma', 'Дизайн', 'https://www.figma.com/design/abc'],
-      ['Linear', 'Трекер', 'linear.app/glisk'],
+      ['Figma', 'Design', 'https://www.figma.com/design/abc'],
+      ['Linear', 'Tracker', 'linear.app/glisk'],
     ]);
     store.close();
   });
@@ -192,15 +192,15 @@ describe('migration v2: links become services', () => {
 describe('link preview parsing', () => {
   it('reads Open Graph, title, icons and resolves relative URLs', () => {
     const html = `<html><head><title>Fallback &amp; title</title>
-      <meta property="og:title" content="Glisk &mdash; кабинет">
-      <meta name="description" content="Описание">
+      <meta property="og:title" content="Glisk &mdash; dashboard">
+      <meta name="description" content="Description">
       <meta property="og:image" content="/og.png">
       <link rel="icon" href="/favicon-32.png" sizes="32x32">
       <link rel="apple-touch-icon" href="/apple.png" sizes="180x180">
       </head><body><meta property="og:title" content="ignored"></body></html>`;
     const h = parseHead(html, 'https://glisk.app/dashboard');
-    expect(h.title).toBe('Glisk — кабинет');
-    expect(h.description).toBe('Описание');
+    expect(h.title).toBe('Glisk — dashboard');
+    expect(h.description).toBe('Description');
     expect(h.image).toBe('https://glisk.app/og.png');
     expect(h.icons[0]).toBe('https://glisk.app/favicon-32.png');
     expect(h.icons.at(-1)).toBe('https://glisk.app/favicon.ico');

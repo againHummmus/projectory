@@ -56,7 +56,7 @@ export function pendingCrash(): CrashReport | null {
 export async function resolveCrash(id: string, send: boolean): Promise<void> {
   const report = pendingCrash();
   if (send && report && report.id === id) {
-    const body = `**Что делала перед падением:**\n\n\n**Отчёт:**\n\`\`\`\n${report.text.slice(0, 5000)}\n\`\`\``;
+    const body = `**What I was doing before the crash:**\n\n\n**Report:**\n\`\`\`\n${report.text.slice(0, 5000)}\n\`\`\``;
     await shell.openExternal(`${ISSUES_URL}?title=${encodeURIComponent('Crash report')}&body=${encodeURIComponent(body)}`);
   }
   try {

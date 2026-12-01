@@ -1,25 +1,25 @@
 # Project Organizer
 
-Для тех, у кого 10+ проектов и кто работает с Claude. Одно окно, где видны все проекты, и Claude сразу знает, что где
-лежит и какой сервис за что отвечает.
+For people with 10+ projects who work with Claude. One window that shows all your projects, and Claude knows right away
+where everything lives and which service does what.
 
-- **Находит проекты сам.** Указываешь папки, приложение находит проекты, стек и библиотеки, git и последнюю активность.
-  При каждом запуске досканирует новые. Список группируется так же, как папки на диске.
-- **Карточка проекта.** Следующий шаг, незакоммиченные файлы, прод с превью сайта, сервисы (дизайн, база, трекер…) с
-  иконками и ID для MCP, журнал решений, кнопка «открыть в VS Code».
-- **Claude знает то же, что и ты.** Локальный MCP-сервер, только чтение: `list_projects`, `get_project`, `search`.
-  Подключается одной кнопкой к Claude Code или Claude Desktop.
-- **Без секретов и без облака.** Ключи не хранятся вообще, данные не покидают компьютер, папки проектов не меняются.
+- **Finds projects on its own.** Point it at your folders and it finds the projects, their stack and libraries, git and
+  last activity. Every launch picks up new ones. The list is grouped the same way as your folders on disk.
+- **Project card.** Next step, uncommitted files, prod link with a site preview, services (design, database, tracker…)
+  with icons and MCP IDs, a decision log, and an "Open in VS Code" button.
+- **Claude knows what you know.** A local read-only MCP server: `list_projects`, `get_project`, `search`.
+  Connects to Claude Code or Claude Desktop in one click.
+- **No secrets, no cloud.** Keys are never stored, data never leaves your computer, project folders are never modified.
 
-Ctrl+K: быстрый переход к любому проекту, Ctrl+O: открыть в редакторе, Ctrl+N: новая идея.
+Ctrl+K: jump to any project, Ctrl+O: open in editor, Ctrl+N: new idea.
 
-## Разработка
+## Development
 
 ```
 npm install
 npm run dev
 npm test
-npm run dist   # установщик для Windows в release/
+npm run dist   # Windows installer into release/
 ```
 
-Архитектура и правила для работы с кодом описаны в [CLAUDE.md](CLAUDE.md).
+Architecture and rules for working on the code are in [CLAUDE.md](CLAUDE.md).

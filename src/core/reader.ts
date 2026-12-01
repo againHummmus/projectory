@@ -67,7 +67,7 @@ export class ProjectReader {
       }
       stack = detectStack(files);
     }
-    if (!name) name = record.path ? record.path.split(/[\\/]/).filter(Boolean).pop() ?? 'Без названия' : 'Без названия';
+    if (!name) name = record.path ? record.path.split(/[\\/]/).filter(Boolean).pop() ?? 'Untitled' : 'Untitled';
 
     const keywords = [
       ...services.flatMap((s) => [s.name, s.mcpId, s.purpose, s.url]),

@@ -63,7 +63,7 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
   return (
     <div className="onboarding">
       <div className="onboarding__drag" />
-      <div className="onboarding__steps" aria-label="Шаги">
+      <div className="onboarding__steps" aria-label="Steps">
         {(['folders', 'results', 'mcp'] as const).map((s, i) => (
           <span
             key={s}
@@ -78,31 +78,31 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
 
       {step === 'folders' && (
         <div className="onboarding__panel fade-in">
-          <h1 className="onboarding__title">Все проекты в одном окне</h1>
+          <h1 className="onboarding__title">All your projects in one window</h1>
           <p className="onboarding__lead">
-            Покажите, где лежат проекты. Приложение найдёт их само: стек, git, последняя активность. Вводить ничего не
-            нужно.
+            Show where your projects live. The app finds them on its own: stack, git, last activity. Nothing to type
+            in.
           </p>
           <div className="folder-list">
             {folders.map((f) => (
               <div key={f} className="folder-item">
                 <Folder size={16} />
                 <span className="folder-item__path">{f}</span>
-                <IconButton label="Убрать" size="sm" onClick={() => setFolders((list) => list.filter((x) => x !== f))}>
+                <IconButton label="Remove" size="sm" onClick={() => setFolders((list) => list.filter((x) => x !== f))}>
                   <X size={14} />
                 </IconButton>
               </div>
             ))}
             <button className="folder-add" onClick={() => void addFolders()}>
-              <FolderPlus size={16} /> {folders.length ? 'Добавить ещё папку' : 'Выбрать папку с проектами'}
+              <FolderPlus size={16} /> {folders.length ? 'Add another folder' : 'Choose a projects folder'}
             </button>
           </div>
           <div className="onboarding__actions">
             <Button variant="ghost" onClick={() => setStep('mcp')}>
-              Пропустить
+              Skip
             </Button>
             <Button variant="primary" size="lg" icon={<FolderSearch size={16} />} disabled={!folders.length} onClick={() => void scan()}>
-              Найти проекты
+              Find projects
             </Button>
           </div>
         </div>
@@ -117,7 +117,7 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
             <FolderSearch size={26} className="radar__icon" />
           </div>
           <h1 className="onboarding__title onboarding__title--center">
-            {found.length ? `Найдено ${found.length} ${plural(found.length, 'проект', 'проекта', 'проектов')}` : 'Ищу проекты…'}
+            {found.length ? `Found ${found.length} ${plural(found.length, 'project', 'projects')}` : 'Looking for projects…'}
           </h1>
           <p className="scan-path mono">{currentDir ? shortPath(currentDir, 70) : ' '}</p>
           <div className="scan-found">
@@ -130,7 +130,7 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
           </div>
           <div className="onboarding__actions onboarding__actions--center">
             <Button variant="ghost" onClick={() => void api.cancelScan()}>
-              Остановить
+              Stop
             </Button>
           </div>
         </div>
@@ -149,22 +149,22 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
 
       {step === 'mcp' && (
         <div className="onboarding__panel fade-in">
-          <h1 className="onboarding__title">Подключите Claude</h1>
+          <h1 className="onboarding__title">Connect Claude</h1>
           <p className="onboarding__lead">
-            Один клик, и Claude будет знать о ваших проектах то же, что и вы: где что лежит, какой сервис за что отвечает,
-            что решили и что делать дальше.
+            One click, and Claude knows about your projects everything you do: where things live, which service does what,
+            what was decided and what to do next.
           </p>
           <McpConnect />
           <label className="consent">
-            <Switch checked={crashReports} onChange={setCrashReports} label="Отчёты об ошибках" />
+            <Switch checked={crashReports} onChange={setCrashReports} label="Crash reports" />
             <span>
-              Предлагать отправить отчёт, если приложение упадёт. Без личных данных: путь к домашней папке вырезается, а
-              отправляете вы сами.
+              Offer to send a report if the app crashes. No personal data: the home folder path is stripped out, and
+              you send it yourself.
             </span>
           </label>
           <div className="onboarding__actions">
             <Button variant="primary" size="lg" icon={<ArrowRight size={16} />} onClick={() => onDone(crashReports)}>
-              К проектам
+              Go to projects
             </Button>
           </div>
         </div>
@@ -201,19 +201,19 @@ function Results({
       <div className="onboarding__panel fade-in">
         <EmptyState
           icon={<FolderSearch size={28} />}
-          title="Проектов не нашлось"
+          title="No projects found"
           actions={
             <>
               <Button variant="primary" onClick={onBack}>
-                Выбрать другие папки
+                Choose other folders
               </Button>
               <Button icon={<Lightbulb size={15} />} onClick={onSkip}>
-                Продолжить без них
+                Continue without them
               </Button>
             </>
           }
         >
-          Проектом считается папка с git, package.json, pubspec.yaml, проектом Unity и т. п., не глубже четырёх уровней.
+          A project is a folder with git, package.json, pubspec.yaml, a Unity project and so on, at most four levels deep.
         </EmptyState>
       </div>
     );
@@ -223,13 +223,13 @@ function Results({
   return (
     <div className="onboarding__panel onboarding__panel--wide fade-in">
       <h1 className="onboarding__title">
-        Нашлось {found.length} {plural(found.length, 'проект', 'проекта', 'проектов')}
+        Found {found.length} {plural(found.length, 'project', 'projects')}
       </h1>
-      <p className="onboarding__lead">Снимите галочки с лишнего. Остальное появится в списке; новые папки потом подтянутся сами.</p>
+      <p className="onboarding__lead">Uncheck what you don’t need. The rest goes into the list; new folders get picked up automatically later.</p>
       <div className="results">
         <div className="results__head">
-          <Checkbox checked={all} onChange={() => setSelected(all ? new Set() : new Set(found.map((c) => c.path)))} label="Выбрать все" />
-          <span>{all ? 'Все выбраны' : `Выбрано ${selected.size}`}</span>
+          <Checkbox checked={all} onChange={() => setSelected(all ? new Set() : new Set(found.map((c) => c.path)))} label="Select all" />
+          <span>{all ? 'All selected' : `${selected.size} selected`}</span>
         </div>
         <div className="results__list">
           {sorted.map((c, i) => (
@@ -251,10 +251,10 @@ function Results({
       </div>
       <div className="onboarding__actions">
         <Button variant="ghost" onClick={onBack}>
-          Назад
+          Back
         </Button>
         <Button variant="primary" size="lg" disabled={!selected.size} onClick={onImport}>
-          Добавить {selected.size} {plural(selected.size, 'проект', 'проекта', 'проектов')}
+          Add {selected.size} {plural(selected.size, 'project', 'projects')}
         </Button>
       </div>
     </div>

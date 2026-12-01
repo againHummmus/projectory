@@ -41,7 +41,7 @@ export function Settings({
     setScanning(true);
     try {
       const added = await api.rescanRoots();
-      show(added ? `Добавлено ${added} ${plural(added, 'новый проект', 'новых проекта', 'новых проектов')}` : 'Новых проектов нет');
+      show(added ? `Added ${added} ${plural(added, 'new project', 'new projects')}` : 'No new projects');
     } catch (err) {
       show(errorMessage(err), 'danger');
     } finally {
@@ -53,52 +53,52 @@ export function Settings({
     <div className="page page--card">
       <div className="card-top">
         <button className="back" onClick={onBack}>
-          <ArrowLeft size={15} /> Проекты <Kbd subtle>Esc</Kbd>
+          <ArrowLeft size={15} /> Projects <Kbd subtle>Esc</Kbd>
         </button>
       </div>
-      <h1 className="page-title">Настройки</h1>
+      <h1 className="page-title">Settings</h1>
 
       <section className="settings-group">
         <div className="settings-group__head">
-          <h2>Папки с проектами</h2>
-          <p>Приложение ищет проекты в этих папках при каждом запуске. Удалённые вручную проекты не возвращаются.</p>
+          <h2>Project folders</h2>
+          <p>The app looks for projects in these folders on every launch. Projects you deleted by hand don’t come back.</p>
         </div>
         <div className="folder-list">
           {roots.map((r) => (
             <div key={r.id} className="folder-item">
               <Folder size={16} />
               <span className="folder-item__path">{r.path}</span>
-              <IconButton label="Убрать папку" size="sm" onClick={async () => setRoots(await api.removeRoot(r.id))}>
+              <IconButton label="Remove folder" size="sm" onClick={async () => setRoots(await api.removeRoot(r.id))}>
                 <X size={14} />
               </IconButton>
             </div>
           ))}
-          {!roots.length && <div className="folder-item folder-item--empty">Папки не выбраны</div>}
+          {!roots.length && <div className="folder-item folder-item--empty">No folders selected</div>}
         </div>
         <div className="settings-row__actions">
           <Button icon={<FolderPlus size={15} />} onClick={() => void addRoots()}>
-            Добавить папку
+            Add folder
           </Button>
           <Button variant="ghost" icon={<RefreshCw size={14} />} loading={scanning} disabled={!roots.length} onClick={() => void rescan()}>
-            Пересканировать
+            Rescan
           </Button>
         </div>
       </section>
 
       <section className="settings-group">
         <div className="settings-group__head">
-          <h2>Редактор кода</h2>
-          <p>Куда открывать проект по кнопке и по Ctrl+O.</p>
+          <h2>Code editor</h2>
+          <p>Where the button and Ctrl+O open a project.</p>
         </div>
         <Segmented<EditorId>
-          label="Редактор"
+          label="Editor"
           value={settings.editor}
           options={(Object.keys(EDITOR_LABELS) as EditorId[]).map((id) => ({ value: id, label: EDITOR_LABELS[id] }))}
           onChange={(editor) => onChange({ editor })}
         />
         {settings.editor === 'custom' && (
           <label className="field field--inline">
-            <span className="field__label">Команда, {'{path}'} заменится на папку проекта</span>
+            <span className="field__label">Command; {'{path}'} is replaced with the project folder</span>
             <input
               className="input mono"
               value={command}
@@ -113,22 +113,22 @@ export function Settings({
       <section className="settings-group">
         <div className="settings-group__head">
           <h2>Claude</h2>
-          <p>Локальный MCP-сервер, только чтение. Три инструмента: список проектов, карточка, поиск.</p>
+          <p>Local read-only MCP server. Three tools: project list, project card, search.</p>
         </div>
         <McpConnect compact />
       </section>
 
       <section className="settings-group">
         <div className="settings-group__head">
-          <h2>Тема</h2>
+          <h2>Theme</h2>
         </div>
         <Segmented<ThemeSetting>
-          label="Тема"
+          label="Theme"
           value={settings.theme}
           options={[
-            { value: 'system', label: 'Как в системе' },
-            { value: 'light', label: 'Светлая' },
-            { value: 'dark', label: 'Тёмная' },
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
           ]}
           onChange={(theme) => onChange({ theme })}
         />
@@ -137,37 +137,37 @@ export function Settings({
       <section className="settings-group">
         <div className="settings-group__head settings-group__head--row">
           <div>
-            <h2>Превью ссылок</h2>
+            <h2>Link previews</h2>
             <p>
-              Название, иконка и картинка сайта у сервисов и прода. Приложение запрашивает только саму страницу по ссылке, без
-              сторонних сервисов. Ваши данные никуда не отправляются.
+              Site title, icon and image for services and the prod link. The app requests only the linked page itself, with no
+              third-party services. Your data is not sent anywhere.
             </p>
           </div>
-          <Switch checked={settings.linkPreviews} onChange={(v) => onChange({ linkPreviews: v })} label="Превью ссылок" />
+          <Switch checked={settings.linkPreviews} onChange={(v) => onChange({ linkPreviews: v })} label="Link previews" />
         </div>
       </section>
 
       <section className="settings-group">
         <div className="settings-group__head settings-group__head--row">
           <div>
-            <h2>Отчёты об ошибках</h2>
-            <p>Если приложение упадёт, при следующем запуске предложим отправить отчёт. Без личных данных, отправляете вы сами.</p>
+            <h2>Crash reports</h2>
+            <p>If the app crashes, it offers to send a report on the next launch. No personal data, and you send it yourself.</p>
           </div>
-          <Switch checked={!!settings.crashReports} onChange={(v) => onChange({ crashReports: v })} label="Отчёты об ошибках" />
+          <Switch checked={!!settings.crashReports} onChange={(v) => onChange({ crashReports: v })} label="Crash reports" />
         </div>
       </section>
 
       {info && (
         <section className="settings-group settings-group--about">
           <div className="about-row">
-            <span>Версия</span>
+            <span>Version</span>
             <span className="mono">{info.version}</span>
           </div>
           <div className="about-row">
-            <span>База</span>
+            <span>Database</span>
             <span className="mono about-row__path">{info.dbPath}</span>
-            <CopyButton value={info.dbPath} label="Скопировать путь" />
-            <IconButton label="Открыть папку с данными" size="sm" onClick={() => void api.openDataFolder()}>
+            <CopyButton value={info.dbPath} label="Copy path" />
+            <IconButton label="Open data folder" size="sm" onClick={() => void api.openDataFolder()}>
               <FolderOpen size={14} />
             </IconButton>
           </div>
