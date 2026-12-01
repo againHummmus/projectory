@@ -1,0 +1,844 @@
+/* ---------- Project screen: header ---------- */
+.project {
+  --project-gutter: 64px;
+}
+.hero {
+  background: var(--surface);
+}
+.hero__inner,
+.project__sections {
+  width: min(var(--page-w), 100%);
+  margin: 0 auto;
+  padding: 0 var(--project-gutter);
+}
+.hero__inner {
+  padding-top: var(--s-6);
+  padding-bottom: var(--s-8);
+}
+
+/* Sticky bar. At rest it has the spacing from the design; once stuck, the top part slides under the title bar. */
+.project-bar {
+  position: sticky;
+  top: -20px;
+  z-index: 10;
+  padding: var(--s-8) 0 var(--s-2);
+  pointer-events: none; /* the fade must not block what is under it */
+}
+.project-bar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(var(--page-w), 100%);
+  height: 34px;
+  margin: 0 auto;
+  padding: 0 var(--project-gutter);
+}
+.project-bar__inner > * {
+  pointer-events: auto;
+}
+.project-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+/* ::before is the dotted canvas, ::after is the header color. Only one shows: the dots would come through the fade. */
+.project-bar::before,
+.project-bar::after {
+  transition: opacity var(--dur);
+}
+.project-bar::after {
+  background: var(--surface);
+}
+.project-bar:not(.project-bar--canvas)::before,
+.project-bar--canvas::after {
+  opacity: 0;
+}
+.status-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 var(--s-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 500;
+}
+.status-select:hover,
+.status-select[aria-expanded='true'] {
+  border-color: var(--border-strong);
+}
+.status-select svg {
+  color: var(--text-3);
+}
+
+.hero__main {
+  display: flex;
+  gap: var(--s-6);
+}
+.hero__info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  max-width: 700px;
+}
+.hero__stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hero__stack .chip {
+  height: 22px;
+  font-size: var(--text-sm);
+}
+.hero__title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.hero__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.hero__desc {
+  color: var(--text-2);
+  font-size: var(--text-lg);
+  line-height: 1.3;
+}
+
+.hero__desc.inline-text--empty {
+  color: var(--text-3);
+}
+
+.app-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding-top: 4px;
+}
+.app-link {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color var(--dur-fast);
+}
+.app-link:hover {
+  border-color: var(--border-input);
+}
+.app-link__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 100%;
+  max-width: 220px;
+  padding: 0 var(--s-3);
+  font-weight: 500;
+}
+.app-link__arrow {
+  color: var(--text-3);
+  font-weight: 400;
+}
+/* Takes no room until hovered or focused, so the pill looks as in the design. */
+.app-link__edit {
+  display: grid;
+  place-items: center;
+  width: 0;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--text-3);
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width var(--dur) var(--ease-out),
+    opacity var(--dur);
+}
+.app-link:hover .app-link__edit,
+.app-link:focus-within .app-link__edit {
+  width: 22px;
+  margin-right: 5px;
+  opacity: 1;
+}
+.app-link__edit:hover {
+  background: var(--surface-active);
+  color: var(--text);
+}
+.app-links__hint {
+  color: var(--text-3);
+}
+
+.wave {
+  display: block;
+}
+.wave__fill {
+  fill: var(--surface);
+}
+.wave__line {
+  fill: none;
+  stroke: var(--border);
+}
+
+/* ---------- Sections ---------- */
+.project__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  padding-top: var(--s-6);
+  padding-bottom: var(--s-16);
+}
+.section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+.section__title {
+  color: var(--text-3);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.item-card {
+  display: flex;
+  align-items: center;
+  min-height: 65px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-fast),
+    background var(--dur-fast);
+}
+.item-card:hover {
+  border-color: var(--accent-border);
+}
+.item-card__open {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex: 1;
+  min-width: 0;
+  min-height: 63px;
+  padding: var(--s-3);
+  border-radius: inherit;
+}
+.item-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.item-card__name,
+.item-card__sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.item-card__name {
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: color var(--dur-fast);
+}
+.item-card__sub {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.item-card__text svg {
+  flex: none;
+}
+.item-card__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-card:hover .item-card__name {
+  color: var(--accent);
+}
+.item-card--error .item-card__sub {
+  color: var(--red-text);
+}
+.item-card__info {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-right: var(--s-3);
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--blue-tint) var(--tone-border), transparent);
+  color: var(--accent);
+  transition: background var(--dur-fast);
+}
+/* The design has a bare "i": the button is the circle. */
+.item-card__info circle {
+  display: none;
+}
+.item-card__info svg {
+  transform: scale(1.3);
+}
+.item-card__info:hover {
+  background: var(--accent-soft);
+}
+.item-card__info:focus-visible,
+button.round-add:focus-visible {
+  border-radius: 50%;
+}
+.item-card--add {
+  justify-content: center;
+  gap: var(--s-2);
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--blue-tint) var(--tone-border), transparent);
+  color: var(--accent);
+  font-weight: 500;
+}
+.item-card--add:hover {
+  border-color: color-mix(in srgb, var(--blue-tint) var(--tone-border), transparent);
+  background: var(--bg);
+}
+.item-card__plus {
+  width: 36px;
+  height: 36px;
+}
+
+/* ---------- Empty sections ---------- */
+.empty-row,
+.empty-card {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+.empty-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 96px;
+  padding: var(--s-5) var(--s-6);
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.empty-row__text {
+  flex: 1;
+  min-width: 240px;
+}
+.empty-row__title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.empty-row__sub {
+  color: var(--text-3);
+}
+.empty-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+}
+.empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: var(--s-10) var(--s-6);
+  text-align: center;
+}
+.empty-card .empty-icon {
+  margin-bottom: 14px;
+}
+.empty-card__text {
+  max-width: 400px;
+  margin-bottom: var(--s-5);
+}
+
+/* ---------- Notes ---------- */
+.notes__scroll {
+  position: relative;
+  z-index: 1;
+  margin-bottom: -1px; /* the active tab covers the card border */
+  padding: 0 0 0 76px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.notes__tabs {
+  position: relative;
+  height: 30px;
+}
+.note-tab {
+  position: absolute;
+  top: 0;
+  width: 187px;
+  height: 30px;
+  pointer-events: none; /* tabs overlap: only their buttons catch the mouse */
+}
+.note-tab__shape {
+  position: absolute;
+  inset: 0;
+}
+.note-tab__fill {
+  fill: var(--surface);
+}
+.note-tab__line,
+.note-tab__base {
+  fill: none;
+  stroke: var(--border);
+}
+.note-tab--on .note-tab__base {
+  stroke: none;
+}
+/* Covers the whole tab (clipped to its shape), the text is centered in it */
+.note-tab__title {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 44px;
+  color: var(--text-3);
+  pointer-events: auto;
+  transition: color var(--dur-fast);
+}
+.note-tab__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-tab__title:hover,
+.note-tab--on .note-tab__title {
+  color: var(--text);
+}
+/* The ring would be clipped together with the click area: mark the focused tab by its text instead */
+.note-tab__title:focus-visible {
+  box-shadow: none;
+  color: var(--accent);
+}
+.note-tab__close {
+  position: absolute;
+  top: 7px;
+  right: 26px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  color: var(--text-3);
+  opacity: 0;
+  pointer-events: auto;
+}
+.note-tab:hover .note-tab__close,
+.note-tab:focus-within .note-tab__close {
+  opacity: 1;
+}
+.note-tab__close:hover {
+  background: var(--surface-active);
+  color: var(--red-text);
+}
+
+.notes__card {
+  min-height: 280px;
+  padding: 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.note-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--s-2) var(--s-2);
+  border-bottom: 1px solid var(--border);
+}
+.note-toolbar .field__switch {
+  padding-left: var(--s-2);
+}
+.note-toolbar__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.note-style,
+.note-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+.note-style {
+  gap: 4px;
+  padding: 0 6px 0 var(--s-2);
+  color: var(--text);
+  font-weight: 500;
+}
+.note-tool {
+  width: 28px;
+}
+.note-style:hover,
+.note-tool:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.note-tool--on,
+.note-tool--on:hover {
+  background: var(--surface-active);
+  color: var(--text);
+}
+
+.note-body {
+  min-height: 180px;
+  padding: 14px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}
+.note-body:focus-visible {
+  box-shadow: none;
+}
+.note-body > * + * {
+  margin-top: var(--s-2);
+}
+.note-body :is(h1, h2, h3) {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.note-body > :is(h1, h2, h3) + *,
+.note-body > * + :is(h1, h2, h3) {
+  margin-top: var(--s-3);
+}
+.note-body h1 {
+  font-size: var(--text-2xl);
+}
+.note-body h2 {
+  font-size: 19px;
+}
+.note-body h3 {
+  font-size: 16px;
+}
+.note-body :is(strong, b) {
+  color: var(--text);
+  font-weight: 600;
+}
+.note-body a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.note-body ul {
+  padding-left: var(--s-5);
+  list-style: disc;
+}
+.note-body ol {
+  padding-left: var(--s-6);
+  list-style: decimal;
+}
+.note-body ul[data-type='taskList'] {
+  padding-left: 0;
+  list-style: none;
+}
+.note-body ul[data-type='taskList'] li {
+  display: flex;
+  gap: var(--s-2);
+}
+.note-body ul[data-type='taskList'] li > label {
+  flex: none;
+  padding-top: 2px;
+  user-select: none;
+}
+.note-body ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.note-body ul[data-type='taskList'] li[data-checked='true'] > div > p {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.note-body input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.note-body blockquote {
+  margin-inline: 0;
+  padding-left: var(--s-3);
+  border-left: 2px solid var(--border-strong);
+}
+.note-body :is(code, pre) {
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.note-body code {
+  padding: 1px 4px;
+}
+.note-body pre {
+  padding: var(--s-3);
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+}
+.note-body pre code {
+  padding: 0;
+  background: none;
+}
+.note-body hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.note-body p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+/* ---------- Activity ---------- */
+.uncommitted {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 24px;
+  margin-left: 4px;
+  padding: 0 var(--s-2) 0 4px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--tone-tint) var(--tone-border), transparent);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.uncommitted svg {
+  color: var(--tone);
+}
+.uncommitted:hover,
+.uncommitted[aria-expanded='true'] {
+  border-color: var(--tone);
+}
+.git-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 320px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.git-chip svg {
+  flex: none;
+}
+.git-chip__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 500;
+}
+.git-chip:hover:not(:disabled),
+.git-chip[aria-expanded='true'] {
+  border-color: var(--border-input);
+}
+
+.changes {
+  width: min(480px, calc(100vw - 16px));
+  padding: var(--s-2);
+}
+.changes__list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.changes__item {
+  display: flex;
+  gap: var(--s-2);
+  padding: 3px var(--s-2);
+  font-size: var(--text-sm);
+}
+.changes__kind {
+  flex: none;
+  width: 60px;
+  color: var(--orange-text);
+}
+.changes__kind--added,
+.changes__kind--untracked {
+  color: var(--green-text);
+}
+.changes__kind--deleted,
+.changes__kind--conflict {
+  color: var(--red-text);
+}
+.changes__kind--renamed {
+  color: var(--blue-text);
+}
+.changes__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.changes__foot {
+  padding: 6px var(--s-2) 2px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.timeline {
+  position: relative;
+  padding: var(--s-3) var(--s-6);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.timeline--empty {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  color: var(--text-3);
+}
+.commit {
+  display: grid;
+  grid-template-columns: 12px 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
+  height: 48px;
+}
+.commit__rail {
+  position: relative;
+  height: 100%;
+}
+.commit__rail::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 4px;
+  width: 2px;
+  background: var(--border);
+}
+.commit:last-child .commit__rail::before {
+  bottom: 50%;
+}
+.commit__rail::after {
+  content: '';
+  position: absolute;
+  top: 19px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+}
+.commit__kind,
+.commit__date {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.commit__kind {
+  font-weight: 500;
+}
+.commit__subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-lg);
+}
+.timeline--faded .commit:nth-child(3) {
+  opacity: 0.55;
+}
+.timeline--faded .commit:nth-child(4) {
+  opacity: 0.2;
+}
+.timeline--faded .commit:nth-child(5) {
+  opacity: 0.11;
+}
+.timeline--faded .commit:last-child .commit__rail::before {
+  bottom: 0;
+}
+
+.scroll-hint {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  bottom: var(--s-3);
+  left: 50%;
+  width: 40px;
+  height: 49px;
+  margin-left: -20px;
+  border: 1px dashed var(--accent);
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+  color: var(--accent);
+}
+/* On hover the arrow bobs up and down by 5px, as in Figma. "rotate" is separate, so it works for both arrows. */
+.scroll-hint:hover svg {
+  animation: bob 350ms ease-in-out infinite alternate;
+}
+@keyframes bob {
+  to {
+    transform: translateY(-5px);
+  }
+}
+.scroll-hint--up {
+  position: static;
+  margin: var(--s-2) auto 0;
+  border-top: 1px dashed var(--accent);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  transform: none;
+}
+.scroll-hint--up svg {
+  rotate: 180deg;
+}
+
+@media (max-width: 900px) {
+  .project {
+    --project-gutter: 24px;
+  }
+  .project-icon--lg {
+    width: 112px;
+    height: 112px;
+  }
+  .notes__scroll {
+    padding-left: 12px;
+  }
+}

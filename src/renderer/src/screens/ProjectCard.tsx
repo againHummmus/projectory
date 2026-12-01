@@ -1,72 +1,65 @@
 import {
-  ArrowLeft,
+  ArrowDown,
+  BookMarked,
   Check,
   ChevronDown,
-  CircleDashed,
-  Code2,
+  CircleAlert,
   ExternalLink,
-  FileDiff,
   FolderOpen,
   FolderX,
   GitBranch,
-  GitCommitHorizontal,
-  Globe,
-  Upload,
+  Info,
+  Link,
+  Monitor,
   MoreHorizontal,
   Pencil,
   Plus,
-  Scale,
-  Server,
   Trash2,
   Unlink,
+  type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { hostOf, normalizeUrl, prettyUrl, serviceNameFromUrl, todayIso } from '../../../shared/text';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { linkEnvironment, normalizeUrl, prettyUrl } from '../../../shared/text';
 import {
   STATUSES,
   STATUS_LABELS,
-  type Decision,
-  type DecisionInput,
   type GitChangeKind,
+  type GitCommit,
+  type GitInfo,
   type ProjectDetail,
+  type ProjectLink,
+  type ProjectTool,
   type Service,
-  type ServiceInput,
 } from '../../../shared/types';
-import { api, bridge, errorMessage, modKey } from '../lib/bridge';
-import { plural, relativeTime, shortDate } from '../lib/format';
-import { useDebouncedCallback, useShortcuts } from '../lib/hooks';
-import { Favicon, LinkCard, useLinkPreview } from '../ui/link';
-import { Menu, useConfirm, useToast } from '../ui/overlay';
-import {
-  AutoTextarea,
-  Button,
-  CopyButton,
-  EmptyState,
-  IconButton,
-  InlineText,
-  Kbd,
-  SecretWarning,
-  Spinner,
-  StackChips,
-  StatusDot,
-} from '../ui/primitives';
+import { api, bridge, errorMessage } from '../lib/bridge';
+import { plural, relativeTime } from '../lib/format';
+import { useShortcuts } from '../lib/hooks';
+import { WaveDivider } from '../ui/graphics';
+import { ENVIRONMENT_TONE, LinkDialog, SERVICE_TONE, ServiceDialog, TextDialog, TOOL_TONE, ToolDialog } from '../ui/item-dialogs';
+import { useLinkPreview } from '../ui/link';
+import { Notes } from '../ui/notes';
+import { Menu, Popover, useConfirm, useToast } from '../ui/overlay';
+import { BackLink, Button, Dot, IconButton, InlineText, Loading, NothingHere, StatusDot } from '../ui/primitives';
+import { ProjectIcon, ServiceTile, ToolTile } from '../ui/project';
+import { StackChips } from '../ui/stack';
 
-export function ProjectCard({
-  id,
-  editorLabel,
-  onBack,
-  onOpenEditor,
-}: {
-  id: string;
-  editorLabel: string;
-  onBack: () => void;
-  onOpenEditor: (id: string) => void;
-}) {
+/** Resolves false after showing the error, so a dialog can stay open. */
+type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<boolean>;
+type Confirm = (title: string, text: string, action?: string) => Promise<boolean>;
+
+export function ProjectCard({ id, onBack, onOpenEditor }: { id: string; onBack: () => void; onOpenEditor: (id: string) => void }) {
   const [detail, setDetail] = useState<ProjectDetail | null | undefined>(undefined);
+  const [hero, setHero] = useState<HTMLElement | null>(null);
   const { show } = useToast();
   const { confirm, element: confirmElement } = useConfirm();
 
-  const load = useCallback(async () => setDetail(await api.getProject(id)), [id]);
+  // Saving a note reloads the card: a slow older answer must not replace a newer one.
+  const request = useRef(0);
+  const load = useCallback(async () => {
+    const current = ++request.current;
+    const next = await api.getProject(id);
+    if (current === request.current) setDetail(next);
+  }, [id]);
 
   useEffect(() => {
     void load();
@@ -79,12 +72,14 @@ export function ProjectCard({
     };
   }, [load]);
 
-  const run = async (fn: () => Promise<unknown>, success?: string) => {
+  const run: Runner = async (fn, success) => {
     try {
       await fn();
       if (success) show(success);
+      return true;
     } catch (err) {
       show(errorMessage(err), 'danger');
+      return false;
     }
   };
 
@@ -94,57 +89,85 @@ export function ProjectCard({
     { key: 'mod+o', handler: () => detail?.folderState === 'ok' && onOpenEditor(id), allowInInput: true },
   ]);
 
-  if (detail === undefined) {
-    return (
-      <div className="page page--center">
-        <Spinner />
-      </div>
-    );
-  }
+  if (detail === undefined) return <Loading />;
   if (detail === null) {
     return (
-      <div className="page page--center">
-        <EmptyState title="Project not found" actions={<Button onClick={onBack}>Back to list</Button>}>
-          It may have been deleted in another window.
-        </EmptyState>
-      </div>
+      <NothingHere mood="sad" title="Project not found" actions={<Button onClick={onBack}>Back to projects</Button>}>
+        It may have been deleted.
+      </NothingHere>
     );
   }
 
   const p = detail;
-  const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(id, patch));
+  const relink = () => void run(() => api.relinkProject(id));
 
   return (
-    <div className="page page--card">
+    <div className="project">
       {confirmElement}
-      <div className="card-top">
-        <button className="back" onClick={onBack}>
-          <ArrowLeft size={15} /> Projects <Kbd subtle>Esc</Kbd>
-        </button>
+      <TopBar project={p} hero={hero} run={run} confirm={confirm} onBack={onBack} onRelink={relink} />
+      <Hero project={p} run={run} confirm={confirm} ref={setHero} />
+      <WaveDivider />
+      <div className="project__sections">
+        {p.folderState === 'missing' && (
+          <div className="banner tone--orange">
+            <FolderX size={16} />
+            <div className="banner__text">
+              <strong>Folder not found.</strong> It was moved, renamed or deleted: <span className="mono">{p.path}</span>
+            </div>
+            <Button onClick={relink}>Choose new location</Button>
+            <Button variant="ghost" onClick={() => void run(() => api.unlinkProject(id), 'This project now has no folder')}>
+              Keep without a folder
+            </Button>
+          </div>
+        )}
+        <Tools project={p} run={run} confirm={confirm} onRelink={relink} />
+        <Services project={p} run={run} confirm={confirm} />
+        <Notes projectId={id} notes={p.notes} confirm={confirm} />
+        <Activity project={p} run={run} onRelink={relink} />
       </div>
+    </div>
+  );
+}
 
-      {/* ---------- Header ---------- */}
-      <header className="card-header">
-        <div className="card-header__text">
-          <InlineText
-            className="card-title"
-            value={p.record.name ?? ''}
-            fallback={p.name}
-            placeholder="Name"
-            ariaLabel="Name"
-            onSave={(v) => update({ name: v || null })}
-            viewTransitionName="project-title"
-          />
-          <InlineText
-            className="card-desc"
-            value={p.record.description ?? ''}
-            fallback={p.description}
-            placeholder="One-line description"
-            ariaLabel="Description"
-            onSave={(v) => update({ description: v || null })}
-          />
-          <div className="card-meta">
+// ---------- Header ----------
+
+const TITLEBAR_HEIGHT = 48;
+
+/** Stays on top while the page scrolls. Takes the color of what is under it: the header first, the canvas after. */
+function TopBar({
+  project: p,
+  hero,
+  run,
+  confirm,
+  onBack,
+  onRelink,
+}: {
+  project: ProjectDetail;
+  hero: HTMLElement | null;
+  run: Runner;
+  confirm: Confirm;
+  onBack: () => void;
+  onRelink: () => void;
+}) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [pastHero, setPastHero] = useState(false);
+  const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(p.id, patch));
+
+  useEffect(() => {
+    if (!hero || !bar.current) return;
+    const covered = TITLEBAR_HEIGHT + bar.current.offsetHeight;
+    const observer = new IntersectionObserver(([entry]) => setPastHero(!entry.isIntersecting), { rootMargin: `-${covered}px 0px 0px` });
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [hero]);
+
+  return (
+    <div className={`project-bar ${pastHero ? 'project-bar--canvas' : ''}`} ref={bar}>
+      <div className="project-bar__inner">
+        <BackLink onClick={onBack} />
+        <div className="project-bar__actions">
             <Menu
+              align="end"
               items={STATUSES.map((s) => ({
                 label: STATUS_LABELS[s],
                 icon: <StatusDot status={s} />,
@@ -153,233 +176,498 @@ export function ProjectCard({
                 onSelect: () => void update({ status: s }),
               }))}
               trigger={(t) => (
-                <button className={`status-select status-select--${p.status}`} {...t}>
+                <button className="status-select" aria-label={`Status: ${STATUS_LABELS[p.status]}`} {...t}>
                   <StatusDot status={p.status} />
                   {STATUS_LABELS[p.status]}
                   <ChevronDown size={13} />
                 </button>
               )}
             />
-            <StackChips stack={p.stack} max={14} />
-          </div>
-        </div>
-        <div className="card-actions">
-          {p.folderState === 'ok' && (
-            <>
-              <Button variant="primary" icon={<Code2 size={15} />} kbd={`${modKey}+O`} onClick={() => onOpenEditor(id)}>
-                Open in {editorLabel}
-              </Button>
-              <IconButton label="Show folder" onClick={() => void api.revealFolder(id)}>
-                <FolderOpen size={16} />
-              </IconButton>
-            </>
-          )}
-          <Menu
-            align="end"
-            items={[
-              ...(p.folderState !== 'none'
-                ? [
-                    {
-                      label: 'Choose another folder',
-                      icon: <FolderOpen size={14} />,
-                      onSelect: () => void run(() => api.relinkProject(id)),
-                    },
-                    {
-                      label: 'Unlink folder',
-                      icon: <Unlink size={14} />,
-                      onSelect: () => void run(() => api.unlinkProject(id), 'Folder unlinked'),
-                    },
-                  ]
-                : [
-                    {
-                      label: 'Link folder',
-                      icon: <FolderOpen size={14} />,
-                      onSelect: () => void run(() => api.relinkProject(id)),
-                    },
-                  ]),
-              {
-                label: 'Delete project',
-                icon: <Trash2 size={14} />,
-                danger: true,
-                onSelect: async () => {
-                  const ok = await confirm(
-                    `Delete “${p.name}”?`,
-                    'The card, services and decision log will be deleted. The folder on disk stays untouched.',
-                  );
-                  if (ok) {
-                    await run(() => api.deleteProject(id), 'Project deleted');
-                    onBack();
-                  }
+            <Menu
+              align="end"
+              items={[
+                {
+                  label: p.folderState === 'none' ? 'Link folder' : 'Choose another folder',
+                  icon: <FolderOpen size={14} />,
+                  onSelect: onRelink,
                 },
-              },
-            ]}
-            trigger={(t) => (
-              <IconButton label="More" {...t}>
-                <MoreHorizontal size={16} />
-              </IconButton>
-            )}
-          />
+                ...(p.folderState === 'none'
+                  ? []
+                  : [
+                      {
+                        label: 'Unlink folder',
+                        icon: <Unlink size={14} />,
+                        onSelect: () => void run(() => api.unlinkProject(p.id), 'Folder unlinked'),
+                      },
+                    ]),
+                {
+                  label: 'Delete project',
+                  icon: <Trash2 size={14} />,
+                  danger: true,
+                  onSelect: async () => {
+                    const text = 'The card, its links, tools, services and notes will be deleted. The folder on disk stays untouched.';
+                    if (!(await confirm(`Delete “${p.name}”?`, text))) return;
+                    if (await run(() => api.deleteProject(p.id), 'Project deleted')) onBack();
+                  },
+                },
+              ]}
+              trigger={(t) => (
+                <IconButton label="More" size="sm" {...t}>
+                  <MoreHorizontal size={16} />
+                </IconButton>
+              )}
+            />
         </div>
-      </header>
+      </div>
+    </div>
+  );
+}
 
-      {p.folderState === 'missing' && (
-        <div className="banner banner--warning">
-          <FolderX size={16} />
-          <div className="banner__text">
-            <strong>Folder not found.</strong> It was moved, renamed or deleted:{' '}
-            <span className="mono">{p.path}</span>
+function Hero({
+  project: p,
+  run,
+  confirm,
+  ref,
+}: {
+  project: ProjectDetail;
+  run: Runner;
+  confirm: Confirm;
+  ref: Ref<HTMLElement>;
+}) {
+  const [editingStack, setEditingStack] = useState(false);
+  const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(p.id, patch));
+  const manual = p.stack[0]?.id === 'manual';
+
+  return (
+    <header className="hero" ref={ref}>
+      <div className="hero__inner">
+        <div className="hero__main">
+          <ProjectIcon project={p} size="lg" />
+          <div className="hero__info">
+            <div className="hero__stack">
+              <StackChips stack={p.stack} />
+              {(manual || !p.stack.length) && (
+                <button className="chip chip--button tone--gray" onClick={() => setEditingStack(true)}>
+                  {manual ? 'Edit' : '+ Add stack'}
+                </button>
+              )}
+            </div>
+            <div className="hero__title-row">
+              <InlineText
+                className="hero__title"
+                value={p.record.name ?? ''}
+                fallback={p.name}
+                placeholder="Name"
+                ariaLabel="Name"
+                onSave={(v) => void update({ name: v || null })}
+                viewTransitionName="project-title"
+              />
+              {p.folderState === 'ok' && (
+                <IconButton label={`Show folder: ${p.path}`} onClick={() => void api.revealFolder(p.id)}>
+                  <FolderOpen size={22} />
+                </IconButton>
+              )}
+            </div>
+            <InlineText
+              className="hero__desc"
+              value={p.record.description ?? ''}
+              fallback={p.description}
+              placeholder="Add a few words about the project — what it does and who it’s for"
+              ariaLabel="Description"
+              onSave={(v) => void update({ description: v || null })}
+            />
+            <Links project={p} run={run} confirm={confirm} />
           </div>
-          <Button size="sm" onClick={() => void run(() => api.relinkProject(id))}>
-            Choose new location
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => void run(() => api.unlinkProject(id), 'This project now has no folder')}>
-            Keep without a folder
-          </Button>
         </div>
+      </div>
+
+      {editingStack && (
+        <TextDialog
+          title="Stack"
+          label="Technologies, separated by commas"
+          hint="Used until a linked folder shows the real stack."
+          initial={p.record.manualStack.join(', ')}
+          placeholder="Expo, TypeScript, Supabase"
+          onClose={() => setEditingStack(false)}
+          onSubmit={(v) => update({ manualStack: v.split(',') })}
+        />
       )}
+    </header>
+  );
+}
 
-      {/* ---------- What to do ---------- */}
-      <NextStep value={p.nextStep} onSave={(v) => update({ nextStep: v })} />
+function Links({ project: p, run, confirm }: { project: ProjectDetail; run: Runner; confirm: Confirm }) {
+  const [editing, setEditing] = useState<ProjectLink | 'new' | null>(null);
+  const link = editing === 'new' ? null : editing;
+  const close = () => setEditing(null);
 
-      {p.git && (p.git.changedFiles > 0 || !!p.git.ahead) && <Uncommitted detail={p} />}
+  return (
+    <div className="app-links">
+      {p.links.map((l) => (
+        <span key={l.id} className="app-link">
+          <button className="app-link__open" title={l.url} onClick={() => void api.openUrl(l.url)}>
+            <Dot tone={ENVIRONMENT_TONE[linkEnvironment(l.name)]} />
+            {l.name}
+            <span className="app-link__arrow" aria-hidden>
+              ↗
+            </span>
+          </button>
+          <button className="app-link__edit" aria-label={`Edit link ${l.name}`} title="Edit link" onClick={() => setEditing(l)}>
+            <Pencil size={12} />
+          </button>
+        </span>
+      ))}
+      <button className="round-add" aria-label="Add link" title="Add link" onClick={() => setEditing('new')}>
+        <Plus size={13} />
+      </button>
+      {!p.links.length && <span className="app-links__hint">Add a link to production or staging</span>}
 
-      {/* ---------- Where things are ---------- */}
-      <ProdLink value={p.record.prodUrl} onSave={(v) => update({ prodUrl: v })} />
-
-      <Services projectId={id} services={p.services} run={run} confirm={confirm} />
-
-      {/* ---------- What happened ---------- */}
-      <GitSection detail={p} onRelink={() => void run(() => api.relinkProject(id))} />
-      <Decisions projectId={id} decisions={p.decisions} run={run} confirm={confirm} />
-
-      {p.path && p.folderState === 'ok' && (
-        <div className="card-path">
-          <span className="mono">{p.path}</span>
-          <CopyButton value={p.path} label="Copy path" toast="Path copied" />
-        </div>
+      {editing && (
+        <LinkDialog
+          link={link}
+          onClose={close}
+          onSubmit={(v) => run(() => (link ? api.updateLink(link.id, v) : api.addLink(p.id, v)))}
+          onDelete={async () => {
+            if (!link) return;
+            close();
+            if (await confirm(`Delete link “${link.name}”?`, link.url)) await run(() => api.deleteLink(link.id), 'Link deleted');
+          }}
+        />
       )}
     </div>
   );
 }
 
-// ---------- Next step ----------
+// ---------- Cards shared by tools and services ----------
 
-function NextStep({ value, onSave }: { value: string; onSave: (v: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  const [focused, setFocused] = useState(false);
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (!focused) setDraft(value);
-  }, [value, focused]);
-  const save = useDebouncedCallback((v: string) => {
-    onSave(v);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1200);
-  }, 600);
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className={`next-step ${focused ? 'next-step--focused' : ''} ${draft ? '' : 'next-step--empty'}`}>
-      <div className="next-step__label">
-        Next step
-        <span className={`saved ${saved ? 'saved--on' : ''}`}>
-          <Check size={12} /> saved
-        </span>
+    <section className="section">
+      <div className="section__head">
+        <h2 className="section__title">{title}</h2>
+        {aside}
       </div>
-      <AutoTextarea
-        className="next-step__input"
-        value={draft}
-        placeholder="What to do when you come back to the project? For example: “Finish the payment screen, start with the validation error”"
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          if (draft !== value) onSave(draft);
-        }}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          save(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') (e.target as HTMLTextAreaElement).blur();
-        }}
-        aria-label="Next step"
-      />
+      {children}
     </section>
   );
 }
 
-// ---------- Production link ----------
+function EmptyRow({ icon: Icon, title, text, actions }: { icon: LucideIcon; title: string; text: string; actions: ReactNode }) {
+  return (
+    <div className="empty-row">
+      <span className="empty-icon">
+        <Icon size={20} />
+      </span>
+      <div className="empty-row__text">
+        <div className="empty-row__title">{title}</div>
+        <div className="empty-row__sub">{text}</div>
+      </div>
+      <div className="empty-row__actions">{actions}</div>
+    </div>
+  );
+}
 
-function ProdLink({ value, onSave }: { value: string; onSave: (v: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const url = normalizeUrl(value);
+function ItemCard({
+  tile,
+  name,
+  icon: Icon,
+  sub,
+  error,
+  title,
+  onOpen,
+  onInfo,
+}: {
+  tile: ReactNode;
+  name: string;
+  icon?: LucideIcon;
+  sub: string;
+  error?: boolean;
+  title?: string;
+  onOpen: () => void;
+  onInfo: () => void;
+}) {
+  return (
+    <div className={`item-card ${error ? 'item-card--error' : ''}`}>
+      <button className="item-card__open" title={title} onClick={onOpen}>
+        {tile}
+        <span className="item-card__text">
+          <span className="item-card__name">
+            <span className="item-card__label">{name}</span>
+            {Icon && <Icon size={15} />}
+          </span>
+          <span className="item-card__sub">
+            {error && <CircleAlert size={13} />}
+            <span className="item-card__label">{sub}</span>
+          </span>
+        </span>
+      </button>
+      <button className="item-card__info" aria-label={`Details: ${name}`} title="Details" onClick={onInfo}>
+        <Info size={14} />
+      </button>
+    </div>
+  );
+}
 
-  let body: React.ReactNode;
-  if (editing) {
-    body = (
-      <div className="link link--editing">
-        <input
-          className="input input--sm"
-          autoFocus
-          value={draft}
-          placeholder="https://myapp.com"
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => {
-            setEditing(false);
-            if (draft !== value) onSave(draft);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setDraft(value);
-              setEditing(false);
+function AddCard({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className="item-card item-card--add" onClick={onClick}>
+      <span className="item-card__plus">
+        <Plus size={22} strokeWidth={1.5} />
+      </span>
+      {label}
+    </button>
+  );
+}
+
+// ---------- Local tools ----------
+
+function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail; run: Runner; confirm: Confirm; onRelink: () => void }) {
+  // Remembered by key as well: editing a detected tool stores it under a new id.
+  const [open, setOpen] = useState<{ id: string; key: string | null } | 'new' | null>(null);
+  const { show } = useToast();
+  const tool =
+    open && open !== 'new' ? p.tools.find((t) => t.id === open.id || (open.key !== null && t.detectedKey === open.key)) : undefined;
+  const close = () => setOpen(null);
+
+  const openTool = async (t: ProjectTool) => {
+    const res = await api.openTool(p.id, t.id);
+    if (!res.ok) show(res.error, 'danger');
+  };
+
+  const remove = async (t: ProjectTool) => {
+    close();
+    const ok = t.detectedKey
+      ? await confirm(`Discard changes to “${t.name}”?`, 'Its name, path and note go back to what the app finds on disk.', 'Discard')
+      : await confirm(`Delete tool “${t.name}”?`, 'Only the entry is deleted, nothing changes on disk.');
+    if (ok) await run(() => api.deleteTool(t.id), t.detectedKey ? 'Changes discarded' : 'Tool deleted');
+  };
+
+  return (
+    <Section title="Local tools">
+      {p.tools.length ? (
+        <div className="item-grid">
+          {p.tools.map((t) => (
+            <ItemCard
+              key={t.id}
+              tile={<ToolTile projectId={p.id} tool={t} tone={TOOL_TONE[t.type]} />}
+              name={t.name}
+              icon={Monitor}
+              sub={t.missing ? `${t.displayTarget} · not found` : t.displayTarget}
+              error={t.missing}
+              title={t.target}
+              onOpen={() => void openTool(t)}
+              onInfo={() => setOpen({ id: t.id, key: t.detectedKey })}
+            />
+          ))}
+          <AddCard label="Add tool" onClick={() => setOpen('new')} />
+        </div>
+      ) : (
+        <EmptyRow
+          icon={Monitor}
+          title="No local tools yet"
+          text="Pick the project folder — your editor, Unity and dev servers are found automatically."
+          actions={
+            <>
+              <Button onClick={() => setOpen('new')}>Add manually</Button>
+              <Button variant="primary" onClick={onRelink}>
+                Choose folder
+              </Button>
+            </>
+          }
+        />
+      )}
+
+      {(tool || open === 'new') && (
+        <ToolDialog
+          key={open === 'new' ? 'new' : 'tool'}
+          tool={tool ?? null}
+          tile={tool && <ToolTile projectId={p.id} tool={tool} tone={TOOL_TONE[tool.type]} />}
+          defaultPath={p.folderState === 'ok' ? (p.path ?? '') : ''}
+          onClose={close}
+          onOpen={() => tool && void openTool(tool)}
+          onSubmit={(v) => run(() => (tool ? api.saveTool(p.id, tool.id, v) : api.addTool(p.id, v)))}
+          onDelete={tool?.stored ? () => void remove(tool) : undefined}
+        />
+      )}
+    </Section>
+  );
+}
+
+// ---------- External services ----------
+
+function Services({ project: p, run, confirm }: { project: ProjectDetail; run: Runner; confirm: Confirm }) {
+  const [open, setOpen] = useState<string | 'new' | null>(null);
+  const service = p.services.find((s) => s.id === open);
+  const close = () => setOpen(null);
+
+  return (
+    <Section title="External services">
+      {p.services.length ? (
+        <div className="item-grid">
+          {p.services.map((s) => (
+            <ServiceCard key={s.id} service={s} onInfo={() => setOpen(s.id)} />
+          ))}
+          <AddCard label="Add service" onClick={() => setOpen('new')} />
+        </div>
+      ) : (
+        <EmptyRow
+          icon={Link}
+          title="No external services connected"
+          text="Paste a link to Notion, Figma or YouTrack — the service is detected from the URL."
+          actions={
+            <Button variant="primary" onClick={() => setOpen('new')}>
+              Add link
+            </Button>
+          }
+        />
+      )}
+
+      {(service || open === 'new') && (
+        <ServiceDialog
+          key={open}
+          service={service ?? null}
+          tile={service && <ServiceTile service={service} tone={SERVICE_TONE[service.type]} />}
+          onClose={close}
+          onSubmit={(v) => run(() => (service ? api.updateService(service.id, v) : api.addService(p.id, v)))}
+          onDelete={async () => {
+            if (!service) return;
+            close();
+            if (await confirm(`Delete service “${service.name}”?`, 'Claude will no longer see its ID and note.')) {
+              await run(() => api.deleteService(service.id), 'Service deleted');
             }
           }}
         />
-        <SecretWarning value={draft} />
-      </div>
-    );
-  } else if (url) {
-    body = (
-      <LinkCard
-        url={url}
-        onOpen={() => void api.openUrl(url)}
-        actions={
-          <IconButton label="Edit" size="sm" onClick={() => setEditing(true)}>
-            <Pencil size={13} />
-          </IconButton>
-        }
-      />
-    );
-  } else if (value) {
-    body = (
-      <div className="link">
-        <span className="link__value link__value--text">{value}</span>
-        <IconButton label="Edit" size="sm" className="link__edit" onClick={() => setEditing(true)}>
-          <Pencil size={13} />
-        </IconButton>
-      </div>
-    );
-  } else {
-    body = (
-      <button className="link link--empty link__add" onClick={() => setEditing(true)}>
-        <Plus size={13} /> Prod link
-      </button>
-    );
-  }
-
-  return (
-    <section className="section">
-      <h2 className="section__title">
-        <Globe size={14} /> Prod
-      </h2>
-      {body}
-    </section>
+      )}
+    </Section>
   );
 }
 
-// ---------- Uncommitted changes ----------
+function ServiceCard({ service: s, onInfo }: { service: Service; onInfo: () => void }) {
+  const url = normalizeUrl(s.url);
+  const preview = useLinkPreview(url);
+  const broken = !!s.url && !url;
+  const pageTitle = preview?.title && preview.title !== s.name ? preview.title : null;
+  return (
+    <ItemCard
+      tile={<ServiceTile service={s} tone={SERVICE_TONE[s.type]} />}
+      name={s.name || 'Untitled'}
+      icon={url ? ExternalLink : undefined}
+      sub={broken ? `${s.url} · not a link` : (pageTitle ?? (url ? prettyUrl(url) : s.note || 'No link'))}
+      error={broken}
+      title={url ?? undefined}
+      onOpen={() => (url ? void api.openUrl(url) : onInfo())}
+      onInfo={onInfo}
+    />
+  );
+}
+
+// ---------- Activity ----------
+
+const COLLAPSED = 5;
+const EXPANDED = 50;
+
+function Activity({ project: p, run, onRelink }: { project: ProjectDetail; run: Runner; onRelink: () => void }) {
+  const [editingRepo, setEditingRepo] = useState(false);
+  const [branch, setBranch] = useState<string | null>(null);
+  const git = p.git;
+  const repoUrl = git?.webUrl ?? normalizeUrl(p.record.repoUrl);
+  // The picked branch may be deleted while the card is open.
+  const shown = branch && git?.branches.includes(branch) ? branch : (git?.branch ?? null);
+
+  return (
+    <Section
+      title="Activity"
+      aside={
+        <>
+          {git && (git.changedFiles > 0 || !!git.ahead) && <Uncommitted git={git} />}
+          <span className="section__spacer" />
+          {repoUrl && (
+            <button className="git-chip" title={repoUrl} onClick={() => void api.openUrl(repoUrl)}>
+              <BookMarked size={14} />
+              <span className="git-chip__label">{prettyUrl(repoUrl)}</span>
+              <span aria-hidden>↗</span>
+            </button>
+          )}
+          {git && shown && (
+            <Menu
+              align="end"
+              className="menu--branches"
+              items={git.branches.map((b) => ({
+                label: b,
+                selected: b === shown,
+                hint: b === shown ? <Check size={14} /> : undefined,
+                onSelect: () => setBranch(b),
+              }))}
+              trigger={(t) => (
+                <button className="git-chip" title="Show commits of another branch" disabled={!git.branches.length} {...t}>
+                  <GitBranch size={14} />
+                  <span className="git-chip__label">{shown}</span>
+                  <ChevronDown size={12} />
+                </button>
+              )}
+            />
+          )}
+        </>
+      }
+    >
+      {git ? (
+        <Timeline key={shown ?? ''} projectId={p.id} git={git} branch={shown} />
+      ) : (
+        <NoRepository project={p} hasUrl={!!repoUrl} onPaste={() => setEditingRepo(true)} onRelink={onRelink} />
+      )}
+
+      {editingRepo && (
+        <TextDialog
+          title="Repository"
+          label="Repository URL"
+          hint="A shortcut to the repository. Commits are read from the local folder."
+          initial={p.record.repoUrl}
+          placeholder="https://github.com/me/project"
+          validate={(v) => !!normalizeUrl(v)}
+          onClose={() => setEditingRepo(false)}
+          onSubmit={(v) => run(() => api.updateProject(p.id, { repoUrl: v }))}
+        />
+      )}
+    </Section>
+  );
+}
+
+function NoRepository({
+  project: p,
+  hasUrl,
+  onPaste,
+  onRelink,
+}: {
+  project: ProjectDetail;
+  hasUrl: boolean;
+  onPaste: () => void;
+  onRelink: () => void;
+}) {
+  const unreadable = p.folderState === 'ok' && p.activity?.hasGit;
+  return (
+    <div className="empty-card">
+      <span className="empty-icon">
+        <GitBranch size={20} />
+      </span>
+      <div className="empty-row__title">{unreadable ? 'Could not read the repository' : 'No repository connected'}</div>
+      <div className="empty-row__sub empty-card__text">
+        {unreadable
+          ? 'Make sure git is installed and works in this folder.'
+          : p.folderState === 'ok'
+            ? 'This folder is not a git repository. Commits show up here after “git init”.'
+            : 'Link the project folder to see its commits for the selected branch.'}
+      </div>
+      <div className="empty-row__actions">
+        <Button onClick={onPaste}>{hasUrl ? 'Edit repository URL' : 'Paste repository URL'}</Button>
+        {p.folderState !== 'ok' && (
+          <Button variant="primary" onClick={onRelink}>
+            Choose project folder
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const CHANGE_LABEL: Record<GitChangeKind, string> = {
   modified: 'modified',
@@ -390,496 +678,97 @@ const CHANGE_LABEL: Record<GitChangeKind, string> = {
   conflict: 'conflict',
 };
 
-function Uncommitted({ detail: p }: { detail: ProjectDetail }) {
-  const g = p.git!;
-  const [all, setAll] = useState(false);
-  const LIMIT = 8;
-  const shown = all ? g.changes : g.changes.slice(0, LIMIT);
-  const rest = g.changedFiles - shown.length;
+function Uncommitted({ git }: { git: GitInfo }) {
+  const unpushed = git.ahead ? `${git.ahead} unpushed ${plural(git.ahead, 'commit', 'commits')}` : null;
+  const label = git.changedFiles ? `${git.changedFiles} ${plural(git.changedFiles, 'change', 'changes')} uncommitted` : unpushed;
+  const hidden = git.changedFiles - git.changes.length;
   return (
-    <section className="uncommitted">
-      <div className="uncommitted__head">
-        <FileDiff size={16} />
-        <strong>
-          {g.changedFiles > 0
-            ? `${g.changedFiles} ${plural(g.changedFiles, 'uncommitted file', 'uncommitted files')}`
-            : 'Everything committed'}
-        </strong>
-        {!!g.ahead && (
-          <span className="uncommitted__ahead">
-            <Upload size={13} /> {g.ahead} {plural(g.ahead, 'unpushed commit', 'unpushed commits')}
-          </span>
-        )}
-        {g.branch && <span className="uncommitted__branch mono">{g.branch}</span>}
-      </div>
-      {shown.length > 0 && (
-        <ul className="uncommitted__files">
-          {shown.map((c) => (
-            <li key={c.path} className={`uncommitted__file uncommitted__file--${c.kind}`}>
-              <span className="uncommitted__kind">{CHANGE_LABEL[c.kind]}</span>
-              <span className="mono uncommitted__path" title={c.path}>
-                {c.path}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {rest > 0 && !all && g.changes.length > LIMIT && (
-        <button className="uncommitted__more" onClick={() => setAll(true)}>
-          Show {Math.min(rest, g.changes.length - shown.length)}
+    <Popover
+      label="Uncommitted changes"
+      className="changes"
+      trigger={(t) => (
+        <button className="uncommitted tone--orange" {...t}>
+          <CircleAlert size={16} />
+          {label}
         </button>
       )}
-    </section>
-  );
-}
-
-// ---------- Services ----------
-
-type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<void>;
-type Confirm = (title: string, text: string, action?: string) => Promise<boolean>;
-
-const EMPTY_SERVICE: ServiceInput = { name: '', url: '', mcpId: '', purpose: '' };
-
-function Services({ projectId, services, run, confirm }: { projectId: string; services: Service[]; run: Runner; confirm: Confirm }) {
-  const [adding, setAdding] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-
-  return (
-    <section className="section">
-      <h2 className="section__title">
-        <Server size={14} /> Services
-        {services.length > 0 && <span className="section__count">{services.length}</span>}
-        <span className="section__spacer" />
-        {!adding && services.length > 0 && (
-          <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => setAdding(true)}>
-            Add
-          </Button>
-        )}
-      </h2>
-
-      {services.length === 0 && !adding && (
-        <div className="hint-box">
-          <p>
-            This is what makes Claude smarter. Design in Figma, database, tracker, hosting: add a link, what each service is for
-            and its MCP ID.
-            For example: Supabase, project id <span className="mono">abcd1234</span>, “database and auth”. Then when asked “where is
-            the database?” Claude goes straight to the connected Supabase MCP.
-          </p>
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)}>
-            Add service
-          </Button>
-        </div>
-      )}
-
-      {services.length > 0 && (
-        <div className="services">
-          {services.map((s) =>
-            editingId === s.id ? (
-              <ServiceForm
-                key={s.id}
-                initial={s}
-                submitLabel="Save"
-                onCancel={() => setEditingId(null)}
-                onSubmit={async (v) => {
-                  await run(() => api.updateService(s.id, v));
-                  setEditingId(null);
-                }}
-              />
-            ) : (
-              <ServiceRow
-                key={s.id}
-                service={s}
-                onEdit={() => setEditingId(s.id)}
-                onDelete={async () => {
-                  if (await confirm(`Delete service “${s.name}”?`, 'Claude will no longer see its ID and purpose.')) {
-                    await run(() => api.deleteService(s.id), 'Service deleted');
-                  }
-                }}
-              />
-            ),
-          )}
-        </div>
-      )}
-
-      {adding && (
-        <ServiceForm
-          initial={EMPTY_SERVICE}
-          submitLabel="Add"
-          onCancel={() => setAdding(false)}
-          onSubmit={async (v) => {
-            await run(() => api.addService(projectId, v), 'Service added');
-            setAdding(false);
-          }}
-        />
-      )}
-    </section>
-  );
-}
-
-function ServiceRow({ service: s, onEdit, onDelete }: { service: Service; onEdit: () => void; onDelete: () => void }) {
-  const url = normalizeUrl(s.url);
-  const preview = useLinkPreview(url);
-  const title = preview?.title && preview.title !== s.name ? preview.title : null;
-  return (
-              <div className={`service ${url ? 'service--link' : ''}`}>
-                <Favicon preview={url ? preview : null} size={28} />
-                <div className="service__main">
-                  <div className="service__name">
-                    {url ? (
-                      <button className="service__link" onClick={() => void api.openUrl(url)} title={url}>
-                        {s.name || 'Untitled'}
-                        <ExternalLink size={12} />
-                      </button>
-                    ) : (
-                      s.name || 'Untitled'
-                    )}
-                    {s.purpose && <span className="service__purpose">{s.purpose}</span>}
-                  </div>
-                  {url && (
-                    <div className="service__page" title={url}>
-                      {title ? (
-                        <>
-                          <span className="service__page-title">{title}</span>
-                          <span className="service__host"> · {hostOf(url)}</span>
-                        </>
-                      ) : (
-                        <span className="service__host">{prettyUrl(url)}</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-                {preview?.image ? <img className="service__thumb" src={preview.image} alt="" /> : <span />}
-                {s.mcpId ? (
-                  <div className="service__id">
-                    <span className="mono" title="MCP ID">
-                      {s.mcpId}
-                    </span>
-                    <CopyButton value={s.mcpId} label="Copy ID" toast="ID copied" />
-                  </div>
-                ) : (
-                  <span className="service__id service__id--empty">no ID</span>
-                )}
-                <div className="service__actions">
-                  <IconButton label="Edit" size="sm" onClick={onEdit}>
-                    <Pencil size={13} />
-                  </IconButton>
-                  <IconButton label="Delete" size="sm" onClick={onDelete}>
-                    <Trash2 size={13} />
-                  </IconButton>
-                </div>
-              </div>
-  );
-}
-
-function ServiceForm({
-  initial,
-  submitLabel,
-  onSubmit,
-  onCancel,
-}: {
-  initial: ServiceInput;
-  submitLabel: string;
-  onSubmit: (v: ServiceInput) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [v, setV] = useState<ServiceInput>({ name: initial.name, url: initial.url, mcpId: initial.mcpId, purpose: initial.purpose });
-  const [busy, setBusy] = useState(false);
-  const set = (k: keyof ServiceInput) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
-  const submit = async () => {
-    if (!v.name.trim()) return;
-    setBusy(true);
-    await onSubmit(v);
-    setBusy(false);
-  };
-  return (
-    <form
-      className="form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          onCancel();
-        }
-      }}
     >
-      <div className="form__grid">
-        <label className="field">
-          <span className="field__label">Name</span>
-          <input className="input" autoFocus value={v.name} onChange={set('name')} placeholder="Supabase" />
-        </label>
-        <label className="field">
-          <span className="field__label">MCP ID</span>
-          <input className="input mono" value={v.mcpId} onChange={set('mcpId')} placeholder="project id, team id…" />
-        </label>
-        <label className="field field--wide">
-          <span className="field__label">Purpose</span>
-          <input className="input" value={v.purpose} onChange={set('purpose')} placeholder="Database and auth" />
-        </label>
-        <label className="field field--wide">
-          <span className="field__label">Link</span>
-          <input
-            className="input"
-            value={v.url}
-            onChange={(e) => {
-              const url = e.target.value;
-              // Pasting a Figma / Supabase / Linear link names the service by itself.
-              const known = !v.name.trim() || v.name === serviceNameFromUrl(v.url) ? serviceNameFromUrl(url) : null;
-              setV({ ...v, url, name: known ?? v.name });
-            }}
-            placeholder="https://supabase.com/dashboard/project/…"
-          />
-        </label>
-      </div>
-      <SecretWarning value={`${v.mcpId} ${v.url} ${v.purpose} ${v.name}`} />
-      <div className="form__actions">
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" loading={busy} disabled={!v.name.trim()}>
-          {submitLabel}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-// ---------- Git ----------
-
-function GitSection({ detail: p, onRelink }: { detail: ProjectDetail; onRelink: () => void }) {
-  let body: React.ReactNode;
-  if (p.folderState === 'none') {
-    body = (
-      <div className="muted-row">
-        <CircleDashed size={14} /> This project has no folder yet.
-        <Button size="sm" variant="ghost" onClick={onRelink}>
-          Link folder
-        </Button>
-      </div>
-    );
-  } else if (p.folderState === 'missing') {
-    body = (
-      <div className="muted-row">
-        <FolderX size={14} /> Folder not found, git is unavailable.
-      </div>
-    );
-  } else if (!p.git) {
-    body = (
-      <div className="muted-row">
-        <GitBranch size={14} /> {p.activity?.hasGit ? 'Could not read the repository. Is git installed?' : 'No git repository.'}
-        {p.activity?.lastActivity && <span className="muted-row__aside">Files changed {relativeTime(p.activity.lastActivity)}</span>}
-      </div>
-    );
-  } else {
-    const g = p.git;
-    body = (
-      <>
-        <div className="git-head">
-          {g.branch && (
-            <span className="git-branch">
-              <GitBranch size={13} /> {g.branch}
-            </span>
-          )}
-          <span className={`git-changes ${g.changedFiles ? 'git-changes--dirty' : ''}`}>
-            {g.changedFiles
-              ? `${g.changedFiles} ${plural(g.changedFiles, 'uncommitted file', 'uncommitted files')}`
-              : 'Everything committed'}
-          </span>
-          {g.webUrl && (
-            <button className="git-remote" onClick={() => void api.openUrl(g.webUrl!)}>
-              {prettyUrl(g.webUrl)} <ExternalLink size={12} />
-            </button>
-          )}
-        </div>
-        {g.commits.length ? (
-          <ol className="commits">
-            {g.commits.map((c) => (
-              <li key={c.hash} className="commit">
-                <GitCommitHorizontal size={14} className="commit__icon" />
-                <span className="commit__subject">{c.subject}</span>
-                <span className="commit__hash mono">{c.hash}</span>
-                <span className="commit__date">{relativeTime(c.date)}</span>
+      {() => (
+        <>
+          <ul className="changes__list">
+            {git.changes.map((c) => (
+              <li key={c.path} className="changes__item">
+                <span className={`changes__kind changes__kind--${c.kind}`}>{CHANGE_LABEL[c.kind]}</span>
+                <span className="mono changes__path" title={c.path}>
+                  {c.path}
+                </span>
               </li>
             ))}
-          </ol>
-        ) : (
-          <div className="muted-row">No commits yet.</div>
-        )}
-      </>
+          </ul>
+          {hidden > 0 && <div className="changes__foot">and {hidden} more</div>}
+          {unpushed && <div className="changes__foot">{unpushed}</div>}
+        </>
+      )}
+    </Popover>
+  );
+}
+
+function Timeline({ projectId, git, branch }: { projectId: string; git: GitInfo; branch: string | null }) {
+  const [expanded, setExpanded] = useState(false);
+  const isCurrent = branch === git.branch;
+  // The card already carries the latest commits of the checked out branch.
+  const [loaded, setLoaded] = useState<GitCommit[] | null>(null);
+  const head = git.commits[0]?.hash;
+  const needsLoad = !!branch && (expanded || !isCurrent);
+
+  useEffect(() => {
+    if (!needsLoad || !branch) return;
+    let alive = true;
+    void api.getCommits(projectId, branch, EXPANDED).then(
+      (list) => alive && setLoaded(list),
+      () => alive && setLoaded([]),
     );
-  }
+    return () => {
+      alive = false;
+    };
+  }, [projectId, branch, needsLoad, head]);
+
+  const all = loaded ?? (isCurrent ? git.commits : null);
+  if (!all) return <div className="timeline timeline--empty">Loading…</div>;
+  if (!all.length) return <div className="timeline timeline--empty">No commits yet.</div>;
+
+  const commits = expanded ? all : all.slice(0, COLLAPSED);
+  // A full page most likely has more commits behind it.
+  const canExpand = !!branch && (loaded ? loaded.length > COLLAPSED : all.length >= COLLAPSED);
   return (
-    <section className="section">
-      <h2 className="section__title">
-        <GitBranch size={14} /> Git
-      </h2>
-      {body}
-    </section>
-  );
-}
-
-// ---------- Decisions ----------
-
-function Decisions({ projectId, decisions, run, confirm }: { projectId: string; decisions: Decision[]; run: Runner; confirm: Confirm }) {
-  const [adding, setAdding] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  return (
-    <section className="section">
-      <h2 className="section__title">
-        <Scale size={14} /> Decision log
-        {decisions.length > 0 && <span className="section__count">{decisions.length}</span>}
-        <span className="section__spacer" />
-        {!adding && decisions.length > 0 && (
-          <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => setAdding(true)}>
-            Log a decision
-          </Button>
-        )}
-      </h2>
-
-      {adding && (
-        <DecisionForm
-          initial={{ decision: '', why: '', rejected: '', decidedAt: todayIso() }}
-          submitLabel="Log"
-          onCancel={() => setAdding(false)}
-          onSubmit={async (v) => {
-            await run(() => api.addDecision(projectId, v), 'Decision logged');
-            setAdding(false);
-          }}
-        />
+    <div className={`timeline ${canExpand && !expanded ? 'timeline--faded' : ''}`}>
+      <ol>
+        {commits.map((c) => (
+          <li key={c.hash} className="commit">
+            <span className="commit__rail" aria-hidden />
+            <span className="commit__kind" title={c.hash}>
+              commit
+            </span>
+            <span className="commit__subject" title={`${c.subject} — ${c.author}`}>
+              {c.subject}
+            </span>
+            <time className="commit__date" dateTime={c.date} title={new Date(c.date).toLocaleString('en')}>
+              {relativeTime(c.date)}
+            </time>
+          </li>
+        ))}
+      </ol>
+      {canExpand && (
+        <button
+          className={`scroll-hint ${expanded ? 'scroll-hint--up' : ''}`}
+          aria-label={expanded ? 'Show fewer commits' : 'Show more commits'}
+          title={expanded ? 'Show fewer commits' : 'Show more commits'}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((e) => !e)}
+        >
+          <ArrowDown size={20} strokeWidth={1.5} />
+        </button>
       )}
-
-      {decisions.length === 0 && !adding ? (
-        <div className="hint-box">
-          <p>What you decided, why, and what you rejected. A month from now neither you nor Claude will argue with your past self.</p>
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)}>
-            Log a decision
-          </Button>
-        </div>
-      ) : (
-        <ol className="decisions">
-          {decisions.map((d) =>
-            editingId === d.id ? (
-              <li key={d.id}>
-                <DecisionForm
-                  initial={d}
-                  submitLabel="Save"
-                  onCancel={() => setEditingId(null)}
-                  onSubmit={async (v) => {
-                    await run(() => api.updateDecision(d.id, v));
-                    setEditingId(null);
-                  }}
-                />
-              </li>
-            ) : (
-              <li key={d.id} className="decision">
-                <div className="decision__date">{shortDate(d.decidedAt)}</div>
-                <div className="decision__body">
-                  <div className="decision__what">{d.decision}</div>
-                  {d.why && (
-                    <div className="decision__line">
-                      <span className="decision__key">Why</span>
-                      {d.why}
-                    </div>
-                  )}
-                  {d.rejected && (
-                    <div className="decision__line">
-                      <span className="decision__key">Rejected</span>
-                      {d.rejected}
-                    </div>
-                  )}
-                </div>
-                <div className="decision__actions">
-                  <IconButton label="Edit" size="sm" onClick={() => setEditingId(d.id)}>
-                    <Pencil size={13} />
-                  </IconButton>
-                  <IconButton
-                    label="Delete"
-                    size="sm"
-                    onClick={async () => {
-                      if (await confirm('Delete decision?', d.decision)) await run(() => api.deleteDecision(d.id), 'Decision deleted');
-                    }}
-                  >
-                    <Trash2 size={13} />
-                  </IconButton>
-                </div>
-              </li>
-            ),
-          )}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-function DecisionForm({
-  initial,
-  submitLabel,
-  onSubmit,
-  onCancel,
-}: {
-  initial: DecisionInput;
-  submitLabel: string;
-  onSubmit: (v: DecisionInput) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [v, setV] = useState<DecisionInput>({ decision: initial.decision, why: initial.why, rejected: initial.rejected, decidedAt: initial.decidedAt });
-  const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    if (!v.decision.trim()) return;
-    setBusy(true);
-    await onSubmit(v);
-    setBusy(false);
-  };
-  return (
-    <form
-      className="form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          onCancel();
-        }
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-          e.preventDefault();
-          void submit();
-        }
-      }}
-    >
-      <div className="form__grid">
-        <label className="field field--wide">
-          <span className="field__label">Decision</span>
-          <AutoTextarea autoFocus className="input" value={v.decision} onChange={(e) => setV({ ...v, decision: e.target.value })} placeholder="Auth via Supabase Auth" />
-        </label>
-        <label className="field field--wide">
-          <span className="field__label">Why</span>
-          <AutoTextarea className="input" value={v.why} onChange={(e) => setV({ ...v, why: e.target.value })} placeholder="The database is already in Supabase, no need for another service" />
-        </label>
-        <label className="field">
-          <span className="field__label">Rejected</span>
-          <input className="input" value={v.rejected} onChange={(e) => setV({ ...v, rejected: e.target.value })} placeholder="Clerk: too expensive at our volume" />
-        </label>
-        <label className="field">
-          <span className="field__label">Date</span>
-          <input className="input" type="date" value={v.decidedAt} onChange={(e) => setV({ ...v, decidedAt: e.target.value || todayIso() })} />
-        </label>
-      </div>
-      <SecretWarning value={`${v.decision} ${v.why} ${v.rejected}`} />
-      <div className="form__actions">
-        <span className="form__hint">
-          <Kbd subtle>{modKey}+Enter</Kbd>
-        </span>
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" loading={busy} disabled={!v.decision.trim()}>
-          {submitLabel}
-        </Button>
-      </div>
-    </form>
+    </div>
   );
 }
