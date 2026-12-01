@@ -1,10 +1,12 @@
-import { ArrowRight, Folder, FolderPlus, FolderSearch, Lightbulb, X } from 'lucide-react';
+import { ArrowRight, Folder, FolderPlus, FolderSearch, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScanCandidate } from '../../../shared/types';
 import { api, bridge, errorMessage } from '../lib/bridge';
 import { plural, shortPath } from '../lib/format';
 import { useToast } from '../ui/overlay';
-import { Button, Checkbox, EmptyState, IconButton, StackChips, Switch } from '../ui/primitives';
+import { DancingMascot } from '../ui/graphics';
+import { Button, Checkbox, IconButton, NothingHere, Switch } from '../ui/primitives';
+import { StackChips } from '../ui/stack';
 import { McpConnect } from './McpConnect';
 
 type Step = 'folders' | 'scanning' | 'results' | 'mcp';
@@ -85,9 +87,9 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
           </p>
           <div className="folder-list">
             {folders.map((f) => (
-              <div key={f} className="folder-item">
-                <Folder size={16} />
-                <span className="folder-item__path">{f}</span>
+              <div key={f} className="inset-row inset-row--card">
+                <Folder size={14} />
+                <span className="inset-row__main inset-row__path">{f}</span>
                 <IconButton label="Remove" size="sm" onClick={() => setFolders((list) => list.filter((x) => x !== f))}>
                   <X size={14} />
                 </IconButton>
@@ -110,11 +112,10 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
 
       {step === 'scanning' && (
         <div className="onboarding__panel fade-in">
-          <div className="radar" aria-hidden>
-            <span className="radar__ring" />
-            <span className="radar__ring radar__ring--2" />
-            <span className="radar__ring radar__ring--3" />
-            <FolderSearch size={26} className="radar__icon" />
+          <div className="loading">
+            <span className="loading__bubble">
+              <DancingMascot />
+            </span>
           </div>
           <h1 className="onboarding__title onboarding__title--center">
             {found.length ? `Found ${found.length} ${plural(found.length, 'project', 'projects')}` : 'Looking for projects…'}
@@ -151,10 +152,12 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
         <div className="onboarding__panel fade-in">
           <h1 className="onboarding__title">Connect Claude</h1>
           <p className="onboarding__lead">
-            One click, and Claude knows about your projects everything you do: where things live, which service does what,
-            what was decided and what to do next.
+            One click, and Claude knows about your projects everything you do: where things live, which service does what
+            and what you wrote in your notes.
           </p>
-          <McpConnect />
+          <div className="settings-card">
+            <McpConnect />
+          </div>
           <label className="consent">
             <Switch checked={crashReports} onChange={setCrashReports} label="Crash reports" />
             <span>
@@ -198,24 +201,20 @@ function Results({
 
   if (!found.length) {
     return (
-      <div className="onboarding__panel fade-in">
-        <EmptyState
-          icon={<FolderSearch size={28} />}
-          title="No projects found"
-          actions={
-            <>
-              <Button variant="primary" onClick={onBack}>
-                Choose other folders
-              </Button>
-              <Button icon={<Lightbulb size={15} />} onClick={onSkip}>
-                Continue without them
-              </Button>
-            </>
-          }
-        >
-          A project is a folder with git, package.json, pubspec.yaml, a Unity project and so on, at most four levels deep.
-        </EmptyState>
-      </div>
+      <NothingHere
+        mood="sad"
+        title="No projects found!"
+        actions={
+          <>
+            <Button onClick={onSkip}>Continue without them</Button>
+            <Button variant="primary" onClick={onBack}>
+              Choose other folders
+            </Button>
+          </>
+        }
+      >
+        A project is a folder with git, package.json, pubspec.yaml, a Unity project and so on, at most four levels deep.
+      </NothingHere>
     );
   }
 
@@ -244,7 +243,7 @@ function Results({
                 <div className="result__name">{c.name}</div>
                 <div className="result__path mono">{shortPath(c.path, 60)}</div>
               </div>
-              <StackChips stack={c.stack} max={2} />
+              <StackChips stack={c.stack} max={3} />
             </div>
           ))}
         </div>

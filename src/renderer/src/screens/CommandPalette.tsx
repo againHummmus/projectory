@@ -1,4 +1,4 @@
-import { ArrowRight, Code2, Lightbulb, RefreshCw, Search, Settings } from 'lucide-react';
+import { ArrowRight, Lightbulb, RefreshCw, Search, Settings } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fuzzyScore } from '../../../shared/text';
 import type { ProjectSummary } from '../../../shared/types';
@@ -97,8 +97,9 @@ export function CommandPalette({
             else return;
             e.preventDefault();
           }}
-          aria-label="Quick switch"
+          aria-label="Quick switcher"
         />
+        <Kbd>Esc</Kbd>
       </div>
       <div className="palette__list" role="listbox" ref={listRef}>
         {items.length === 0 && <div className="palette__empty">Nothing found</div>}
@@ -119,15 +120,9 @@ export function CommandPalette({
                   <>
                     <StatusDot status={item.project.status} />
                     <span className="palette__name">{item.project.name}</span>
-                    {item.project.nextStep && <span className="palette__sub">→ {item.project.nextStep}</span>}
                     {isActive && (
                       <span className="palette__hint">
-                        {item.project.folderState === 'ok' && (
-                          <>
-                            <Code2 size={12} /> <Kbd subtle>{modKey}+Enter</Kbd>
-                          </>
-                        )}
-                        <ArrowRight size={12} /> <Kbd subtle>Enter</Kbd>
+                        <ArrowRight size={14} /> Enter
                       </span>
                     )}
                   </>
@@ -144,13 +139,13 @@ export function CommandPalette({
       </div>
       <div className="palette__footer">
         <span>
-          <Kbd subtle>Enter</Kbd> card
+          <Kbd>Enter</Kbd> project card
         </span>
         <span>
-          <Kbd subtle>{modKey}+Enter</Kbd> open in editor
+          <Kbd>{modKey}+Enter</Kbd> open in editor
         </span>
         <span>
-          <Kbd subtle>Esc</Kbd> close
+          <Kbd>Esc</Kbd> close
         </span>
       </div>
     </Dialog>
