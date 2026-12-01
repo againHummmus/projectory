@@ -1,4 +1,4 @@
-# Project Organizer
+# Projectory
 
 For people with 10+ projects who work with Claude. One window that shows all your projects, and Claude knows right away
 where everything lives and which service does what.

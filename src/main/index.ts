@@ -1,11 +1,12 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { openDatabase } from '../core/db';
-import { defaultDataDir, defaultDbPath } from '../core/paths';
+import { copyLegacyData } from '../core/legacy';
+import { defaultDataDir, defaultDbPath, legacyDataDir } from '../core/paths';
 import { Store } from '../core/store';
 import { API_METHODS, type Api } from '../shared/api';
 import { createApi } from './api';
-import { initCrashReporting } from './crash';
+import { initCrashReporting, writeCrash } from './crash';
 
 process.removeAllListeners('warning'); // node:sqlite ExperimentalWarning
 
@@ -28,7 +29,7 @@ function createWindow(): BrowserWindow {
     minWidth: 780,
     minHeight: 540,
     show: false,
-    title: 'Project Organizer',
+    title: 'Projectory',
     backgroundColor: c.bg,
     titleBarStyle: 'hidden',
     ...(isMac
@@ -72,7 +73,20 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
-    const store = new Store(openDatabase(dbPath));
+    let store: Store;
+    try {
+      copyLegacyData(legacyDataDir(), defaultDataDir());
+      store = new Store(openDatabase(dbPath));
+    } catch (err) {
+      // Never continue with an empty database: it would look as if all projects were gone.
+      writeCrash('database', err);
+      dialog.showErrorBox(
+        'Projectory could not open its data',
+        `${(err as Error).message}\n\nNothing was deleted. Close other copies of the app and try again.\n\n${defaultDataDir()}`,
+      );
+      app.exit(1);
+      return;
+    }
     nativeTheme.themeSource = store.getSettings().theme;
 
     const api = createApi({ store, dbPath, getWindow: () => win, version: app.getVersion() });

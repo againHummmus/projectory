@@ -243,4 +243,7 @@ export interface CrashReport {
 }
 
 /** Name of our server in Claude's MCP config. */
-export const MCP_SERVER_NAME = 'project-organizer';
+export const MCP_SERVER_NAME = 'projectory';
+
+/** The app was called "Project Organizer" before. Connect replaces this entry with the one above. */
+export const LEGACY_MCP_SERVER_NAME = 'project-organizer';

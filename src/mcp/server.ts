@@ -29,7 +29,7 @@ export const TOOL_DESCRIPTIONS = {
 export type ReaderFactory = () => { reader: ProjectReader; close: () => void } | null;
 
 const NO_DATA =
-  'Project Organizer has no data yet. Ask the user to open the Project Organizer app and add their project folders.';
+  'Projectory has no data yet. Ask the user to open the Projectory app and add their project folders.';
 
 function text(value: unknown) {
   return { content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] };

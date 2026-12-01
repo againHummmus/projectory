@@ -1,5 +1,5 @@
 {
-  "name": "project-organizer",
+  "name": "projectory",
   "version": "0.1.0",
   "description": "All your projects in one window, and Claude knows about them everything you do.",
   "main": "out/main/index.js",
@@ -32,5 +32,5 @@
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
   },
-  "productName": "Project Organizer"
+  "productName": "Projectory"
 }

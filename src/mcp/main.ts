@@ -11,7 +11,7 @@ import { createMcpServer } from './server';
 // node:sqlite prints an ExperimentalWarning to stderr; harmless, but noisy in Claude's MCP logs.
 process.removeAllListeners('warning');
 
-const dbPath = process.env.PROJECT_ORGANIZER_DB || defaultDbPath();
+const dbPath = process.env.PROJECTORY_DB || defaultDbPath();
 
 const server = createMcpServer(() => {
   if (!fs.existsSync(dbPath)) return null;
@@ -21,6 +21,6 @@ const server = createMcpServer(() => {
 }, process.env.PROJECT_ORGANIZER_VERSION || '0.1.0');
 
 server.connect(new StdioServerTransport()).catch((err) => {
-  process.stderr.write(`project-organizer MCP failed to start: ${String(err)}\n`);
+  process.stderr.write(`projectory MCP failed to start: ${String(err)}\n`);
   process.exit(1);
 });

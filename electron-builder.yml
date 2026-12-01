@@ -1,5 +1,7 @@
+# Not renamed together with the app on purpose: with a new id the installer would put Projectory next to the old
+# "Project Organizer" instead of replacing it.
 appId: dev.projectorganizer.app
-productName: Project Organizer
+productName: Projectory
 directories:
   output: release
   buildResources: build

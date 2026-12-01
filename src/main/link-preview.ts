@@ -12,7 +12,7 @@ const MAX_HTML = 768 * 1024;
 const MAX_ICON = 128 * 1024;
 const MAX_IMAGE = 700 * 1024;
 const MAX_ENTRIES = 300;
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 ProjectOrganizer';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Projectory';
 
 type Entry = { at: number; value: LinkPreview | null };
 
