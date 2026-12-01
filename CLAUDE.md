@@ -1,11 +1,16 @@
-# Project Organizer
+# Projectory
 
 Desktop app (Electron + React + TypeScript) that shows all of the user's projects in one window and exposes them
 to Claude through a local read-only MCP server. UI is in English.
 
-**Scope rule:** v1 = five things (project list, project card, services, decision log, read-only MCP). Do not add
-features outside this list (tasks, time tracking, cloud, MCP write, design tokens editor, people, domains…) unless the
-user explicitly asks — every new feature must answer a real pain after two weeks of use.
+**Scope rule:** the product = project list, project card (links, local tools, external services, notes, commits) and
+read-only MCP. Do not add features outside this list (tasks, deploys, time tracking, cloud, MCP write, design tokens
+editor, people, domains…) unless the user explicitly asks — every new feature must answer a real pain after two weeks
+of use. The Figma activity feed also shows tasks and deploys: left out on purpose, they need third-party APIs and tokens.
+
+**Design:** Figma page "Redesign" (light + dark). Tokens come from its variables (Scale, theme-light, theme-dark).
+Kept on purpose although the mockups do not have them: grouping by folder/status, MCP ID, code editor and link previews
+in Settings, the "…" menu and the uncommitted files list on the project screen.
 
 ## Commands
 
@@ -23,11 +28,14 @@ cwd loads vitest twice and every suite fails with "Vitest failed to find the cur
 ## Architecture
 
 ```
-src/shared/   types + Api contract + secrets detector + text helpers. No Node imports (used by renderer).
+src/shared/   types + Api contract + secrets detector + text helpers + notes (JSON → title / text / Markdown). No Node imports (used by renderer).
 src/core/     pure Node, no Electron. The single data layer used by BOTH main and MCP.
   db.ts         node:sqlite (built into Node 22+/Electron 45 — no native modules), migrations by user_version
   store.ts      the only module with SQL
   reader.ts     read model: store + live disk/git data → ProjectSummary / ProjectDetail, resolve(), search()
+  tools.ts      local tools: detects editor / Unity / dev server, merges them with the user's edits
+  icon.ts       finds the project's own icon in its folder
+  legacy.ts     first launch after the rename: copies the "Project Organizer" database
   scanner.ts    finds project folders under roots
   detectors/    stack detection, ONE FILE = ONE STACK
   identity.ts   name/description from package.json / pubspec / Unity / README
@@ -36,15 +44,22 @@ src/core/     pure Node, no Electron. The single data layer used by BOTH main an
 src/main/     Electron main: window, IPC (api.ts implements Api), editor launch, MCP connect, crash logs
 src/preload/  exposes window.bridge = { api, on, platform } — methods listed in API_METHODS
 src/mcp/      MCP server (3 tools). Bundled standalone to out/mcp/server.cjs by vite.mcp.config.mts
-src/renderer/ React UI. styles/tokens.css = design tokens; ui/ = components; screens/ = screens
+src/renderer/ React UI. styles/tokens.css = design tokens; ui/ = components (graphics.tsx = folder, wave, mascot;
+              brands.tsx = Simple Icons registry; stack.tsx = tags; project.tsx = icons and logos; notes.tsx = TipTap
+              editor; item-dialogs.tsx = link/tool/service dialogs); screens/ = screens
 test/         vitest; test/fixtures = sample project per stack
 ```
 
 Rules:
-- **Computable data is never stored.** Stack, git, last activity, auto name/description are read from disk live.
-  SQLite stores only manual fields. Every table has a UUID `id` and `updated_at` (future cloud sync).
-- **Claude sees what the user sees.** UI (via main) and MCP both read through `ProjectReader`. Never build a second
-  read path for MCP.
+- **Computable data is never stored.** Stack, git, last activity, icons, detected tools, auto name/description are read
+  from disk live; a note's title (first line) and a link's environment (its name) are derived too. SQLite stores only
+  manual fields. Editing a detected tool stores a copy with `detected_key`, which replaces it in the list. Every table has a UUID `id` and `updated_at` (future cloud sync).
+- **Claude sees what the user sees**, except tool, service and project notes with "Visible to Claude" off. UI (via main) and MCP
+  both read through `ProjectReader`; MCP passes `audience: 'claude'`, and hidden notes are removed in one place
+  (`loadItems`). Never build a second read path for MCP. Hiding a note is saved at once, before any waiting text, and a
+  draft hidden before its first save is created hidden.
+- **Retired data:** `projects.next_step` and the `decisions` table are no longer shown anywhere (UI or MCP), but their
+  data stays in the database. Do not drop them.
 - **MCP is read-only.** It opens SQLite with `readOnly: true`, per call. Three tools only: `list_projects`,
   `get_project`, `search`. Tool descriptions are UX — change them with care and keep `test/mcp.test.ts` green.
 - **No secrets.** Never add fields for keys/tokens/passwords. `shared/secrets.ts` warns when something key-like is typed.
@@ -53,22 +68,39 @@ Rules:
 - **Network:** the only outgoing requests are link previews (`main/link-preview.ts`): a GET of the URL the user typed
   plus its icon / og:image. No third-party unfurl or favicon services. Off switch in Settings (`linkPreviews`).
   Previews are a cache (`link-previews.json` next to the DB), never SQLite.
-- **Links:** a project has only `prodUrl`. Design, database, tracker, hosting… are services (name, url, MCP id, purpose).
+- **Links:** project links are where the project itself runs (production, staging…). Design, database, tracker,
+  hosting… are services (name, type, url, MCP id, environment, note).
+- **Git is only read.** The branch picker shows another branch's log, it never checks anything out.
+- **Stack tags:** color and logo depend only on the technology's name (`shared/technologies.ts`), never on the project
+  or the position. `FittedStack` shows every tag that fits; "+N" is only for the rest.
+- **Logos:** programs use their own icon (`main/app-icon.ts`, `app.getFileIcon`) → Simple Icons → letter. Services use
+  Simple Icons (by link, then by exact name) → site icon from the link preview → letter in a circle. Import only the
+  icons listed in `brands.tsx`, and check an icon's title: slugs can belong to another brand ("sharp" is not C#).
+- **Fonts** (Inter, Archivo) are bundled from @fontsource-variable. Nothing is loaded from the web.
+- **Note editor:** after the first render the open tabs live in the component, not in the loaded card: never reset them
+  from a reload. Saves go through one queue (`useNoteSaver`) and are flushed when the screen closes.
 - **List grouping:** `folderGroup` = folder under the scan root (`core/paths.ts`), computed live, never stored.
 - **Mac-ready:** paths via `path.join`, no Windows-only APIs; platform branches only in `core/paths.ts`,
   `main/mcp-connect.ts`, `main/editor.ts`, `main/index.ts` (window chrome).
 - Renderer talks to main only through `window.bridge.api` (typed by `Api`). Adding a method: add to `Api`,
   `API_METHODS`, and `createApi` in main.
-- UI uses only CSS variables from `tokens.css`; every screen state is designed (empty, scanning, missing folder,
+- The dotted background is `fixed`; sticky bars repeat it, so the dots line up. Hover effects follow the Figma
+  variants: do not add motion that is not there.
+- UI uses only CSS variables from `tokens.css`; colors by meaning (status, type, environment) go through the
+  `.tone--*` classes. Every screen state is designed (loading, empty, nothing found, missing folder, missing tool,
   no git, no folder, MCP not connected).
 
 ## How MCP is launched
 
 Claude runs the app's own executable in Node mode: `command = <app exe>`, `args = [<…>/out/mcp/server.cjs]`,
-`env = { ELECTRON_RUN_AS_NODE: "1", PROJECT_ORGANIZER_DB: <db path> }`. In the packaged app the script lives in
-`resources/app.asar.unpacked/out/mcp/`. The DB is `%APPDATA%\Project Organizer\projects.db`
-(`~/Library/Application Support/Project Organizer/` on macOS). stdout of the MCP process belongs to the protocol:
+`env = { ELECTRON_RUN_AS_NODE: "1", PROJECTORY_DB: <db path> }`. In the packaged app the script lives in
+`resources/app.asar.unpacked/out/mcp/`. The DB is `%APPDATA%\Projectory\projects.db`
+(`~/Library/Application Support/Projectory/` on macOS). stdout of the MCP process belongs to the protocol:
 never `console.log` there.
+
+The app used to be called "Project Organizer". The first launch copies that database (the old folder is never changed).
+The MCP entry is `projectory`; an old `project-organizer` entry shows up as "Needs update", and Connect replaces it.
+`appId` in electron-builder.yml keeps the old value so the installer upgrades the old app instead of adding a second one.
 
 "Connect" in the app (`main/mcp-connect.ts`):
 - Claude Desktop on Windows has three config locations, checked in order: `%LOCALAPPDATA%\Claude-Data\claude_<id>\`
