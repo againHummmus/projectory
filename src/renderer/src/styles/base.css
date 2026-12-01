@@ -12,7 +12,7 @@ body,
 }
 
 body {
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-md);
@@ -35,8 +35,18 @@ button {
   background: none;
   border: 0;
   padding: 0;
-  cursor: default;
   text-align: inherit;
+}
+
+button,
+select,
+a[href],
+[role='option'],
+input[type='checkbox'] {
+  cursor: pointer;
+}
+:disabled {
+  cursor: default;
 }
 
 input,
@@ -151,6 +161,7 @@ pre {
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important; /* endless animations would flicker at 1 ms */
     transition-duration: 1ms !important;
   }
 }

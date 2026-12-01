@@ -19,6 +19,8 @@ import { noteTitle, noteToMarkdown, noteToText } from '../src/shared/notes';
 import { detectSecret } from '../src/shared/secrets';
 import { parseHead } from '../src/main/link-preview';
 import { fuzzyScore, linkEnvironment, normalizeUrl, serviceNameFromUrl, serviceTypeFromUrl } from '../src/shared/text';
+import { technologyName, technologyTone } from '../src/shared/technologies';
+import { fitLines } from '../src/shared/fit';
 import type { ServiceInput, ToolInput } from '../src/shared/types';
 
 const FIXTURES = path.join(__dirname, 'fixtures');
@@ -282,6 +284,42 @@ describe('migration v4', () => {
     const upgraded = new Store(openDatabase(file));
     expect(upgraded.listNotes(p.id).map((n) => [noteTitle(n.body), n.visible])).toEqual([['Old note', true]]);
     upgraded.close();
+  });
+});
+
+describe('technologies', () => {
+  it('drops versions but not parts of the name', () => {
+    const names = ['Next.js 15', 'Expo SDK 54', 'Unity 6000.0.23f1', 'React Native 0.76', 'Dart 3.5', 'AI SDK', 'Tailwind', 'Three.js'];
+    expect(names.map(technologyName)).toEqual(['Next.js', 'Expo', 'Unity', 'React Native', 'Dart', 'AI SDK', 'Tailwind', 'Three.js']);
+  });
+
+  it('gives a technology one color whatever its version and spelling', () => {
+    expect(['TypeScript', 'typescript', 'TypeScript 5.9'].map(technologyTone)).toEqual(['blue', 'blue', 'blue']);
+    expect(['Next.js 15', 'Next.js 16', 'NextJS'].map(technologyTone)).toEqual(['green', 'green', 'green']);
+    expect(technologyTone('Something new 2')).toBe(technologyTone('something new'));
+    expect(technologyTone('Something new')).not.toBe('red');
+  });
+});
+
+describe('fitting tags', () => {
+  const MORE = 30;
+  it('shows everything when it fits', () => {
+    expect(fitLines([50, 50], [104], 4, MORE)).toEqual({ lines: [[0, 1]], hidden: 0 });
+    expect(fitLines([], [100], 4, MORE)).toEqual({ lines: [], hidden: 0 });
+  });
+  it('uses no more lines than needed, and the last line is the narrow one', () => {
+    expect(fitLines([50], [300, 300, 60], 4, MORE)).toEqual({ lines: [[0]], hidden: 0 });
+    expect(fitLines([50, 50, 50], [120, 120, 60], 4, MORE)).toEqual({ lines: [[0, 1], [2]], hidden: 0 });
+    // All three fit in the upper line, but the room next to the button must not stay empty.
+    expect(fitLines([50, 50, 50], [300, 300, 110], 4, MORE)).toEqual({ lines: [[0], [1, 2]], hidden: 0 });
+  });
+  it('makes room for the counter only when something is hidden', () => {
+    expect(fitLines([50, 50, 50], [110], 4, MORE)).toEqual({ lines: [[0]], hidden: 2 });
+    expect(fitLines([50, 50, 50], [140], 4, MORE)).toEqual({ lines: [[0, 1]], hidden: 1 });
+    expect(fitLines([50, 50, 50, 50], [104, 60], 4, MORE)).toEqual({ lines: [[0, 1], []], hidden: 2 });
+  });
+  it('lets an oversized first tag through instead of showing nothing', () => {
+    expect(fitLines([500], [100], 4, MORE)).toEqual({ lines: [[0]], hidden: 0 });
   });
 });
 

@@ -8,6 +8,7 @@ export default defineConfig({
   preload: {},
   renderer: {
     plugins: [react()],
-    build: { minify: true },
+    // Fonts must stay files: the CSP does not allow data: fonts.
+    build: { minify: true, assetsInlineLimit: 0 },
   },
 });

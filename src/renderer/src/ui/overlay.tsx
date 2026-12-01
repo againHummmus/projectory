@@ -49,44 +49,89 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
+type Align = 'start' | 'center' | 'end';
+type Placement = 'top' | 'bottom';
+type TriggerProps = { onClick: () => void; 'aria-expanded': boolean; ref: React.Ref<HTMLButtonElement> };
+
+const GAP = 6;
+const EDGE = 8;
+
+/** Keeps a floating panel next to its anchor and inside the window; closes on an outside click, scroll or resize. */
+function useFloating(open: boolean, close: () => void, align: Align, preferred: Placement, content: unknown) {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ top: 0, left: 0, placement: preferred, tail: 0 });
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  useLayoutEffect(() => {
+    if (!open || !anchor.current || !panel.current) return;
+    const r = anchor.current.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = panel.current;
+    const center = r.left + r.width / 2;
+    const wanted = align === 'end' ? r.right - width : align === 'center' ? center - width / 2 : r.left;
+    const left = Math.max(EDGE, Math.min(wanted, window.innerWidth - width - EDGE));
+    const above = r.top - height - GAP;
+    const below = r.bottom + GAP;
+    const fitsBelow = below + height <= window.innerHeight - EDGE;
+    const placement: Placement = preferred === 'top' ? (above >= EDGE ? 'top' : 'bottom') : fitsBelow || above < EDGE ? 'bottom' : 'top';
+    setPos({ top: placement === 'top' ? above : below, left, placement, tail: center - left });
+  }, [open, align, preferred, content]);
+
+  useEffect(() => {
+    if (!open) return;
+    const inside = (t: EventTarget | null) =>
+      t instanceof Node && (!!panel.current?.contains(t) || !!anchor.current?.contains(t));
+    const onDown = (e: Event) => !inside(e.target) && closeRef.current();
+    const onScroll = (e: Event) => !(e.target instanceof Node && panel.current?.contains(e.target)) && closeRef.current();
+    const onResize = () => closeRef.current();
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open]);
+
+  return { anchor, panel, pos };
+}
+
 /** Simple anchored menu with keyboard navigation. */
 export function Menu({
   trigger,
   items,
   align = 'start',
+  placement = 'bottom',
+  className = '',
+  onOpen,
 }: {
-  trigger: (props: { onClick: () => void; 'aria-expanded': boolean; ref: React.Ref<HTMLButtonElement> }) => ReactNode;
+  trigger: (props: TriggerProps) => ReactNode;
   items: MenuItem[];
-  align?: 'start' | 'end';
+  align?: Align;
+  placement?: Placement;
+  className?: string;
+  /** Loads the items; the menu appears once they are ready. */
+  onOpen?: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const anchor = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
+  const { anchor, panel: menu, pos } = useFloating(open, () => setOpen(false), align, placement, items);
 
   useLayoutEffect(() => {
-    if (!open || !anchor.current) return;
-    const r = anchor.current.getBoundingClientRect();
-    const width = menu.current?.offsetWidth ?? 200;
-    const height = menu.current?.offsetHeight ?? 200;
-    let left = align === 'end' ? r.right - width : r.left;
-    left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
-    let top = r.bottom + 6;
-    if (top + height > window.innerHeight - 8) top = r.top - height - 6;
-    setPos({ top, left });
-    setActive(Math.max(0, items.findIndex((i) => i.selected)));
-    menu.current?.focus();
-  }, [open, align, items]);
-
-  useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!menu.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
+    setActive(Math.max(0, items.findIndex((i) => i.selected)));
+    menu.current?.focus({ preventScroll: true });
+    // Only when it opens: items are often a new array on every render of the parent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const toggle = async () => {
+    if (open) return setOpen(false);
+    await onOpen?.();
+    setOpen(true);
+  };
 
   const choose = (i: number) => {
     setOpen(false);
@@ -96,15 +141,15 @@ export function Menu({
 
   return (
     <>
-      {trigger({ onClick: () => setOpen((o) => !o), 'aria-expanded': open, ref: anchor })}
+      {trigger({ onClick: () => void toggle(), 'aria-expanded': open, ref: anchor })}
       {open &&
         createPortal(
           <div
             ref={menu}
-            className="menu"
+            className={`menu menu--${pos.placement} ${className}`}
             role="menu"
             tabIndex={-1}
-            style={{ top: pos.top, left: pos.left }}
+            style={{ top: pos.top, left: pos.left, '--tail': `${pos.tail}px` } as React.CSSProperties}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') setActive((a) => (a + 1) % items.length);
               else if (e.key === 'ArrowUp') setActive((a) => (a - 1 + items.length) % items.length);
@@ -138,6 +183,61 @@ export function Menu({
   );
 }
 
+// ---------- Popover ----------
+
+/** Anchored panel with any content. Escape or a click outside closes it. */
+export function Popover({
+  trigger,
+  children,
+  align = 'start',
+  className = '',
+  label,
+}: {
+  trigger: (props: TriggerProps) => ReactNode;
+  children: (close: () => void) => ReactNode;
+  align?: Align;
+  className?: string;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const { anchor, panel, pos } = useFloating(open, () => setOpen(false), align, 'bottom', null);
+
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setOpen(false);
+      anchor.current?.focus();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open, anchor, panel]);
+
+  return (
+    <>
+      {trigger({ onClick: () => setOpen((o) => !o), 'aria-expanded': open, ref: anchor })}
+      {open &&
+        createPortal(
+          <div
+            ref={panel}
+            className={`popover ${className}`}
+            role="dialog"
+            aria-label={label}
+            tabIndex={-1}
+            style={{ top: pos.top, left: pos.left }}
+            // Arrows and Enter belong to the panel, not to the list behind it.
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            {children(() => setOpen(false))}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
 // ---------- Dialog ----------
 
 export function Dialog({
@@ -155,6 +255,9 @@ export function Dialog({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
+  // Kept in a ref: with an inline onClose the effect below would move the focus on every keystroke.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -163,19 +266,19 @@ export function Dialog({
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKey, true);
     requestAnimationFrame(() => {
-      const first = panel.current?.querySelector<HTMLElement>('[data-autofocus], input, button');
-      first?.focus();
+      const el = panel.current;
+      (el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>('input, button'))?.focus();
     });
     return () => {
       window.removeEventListener('keydown', onKey, true);
       restoreFocus.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return createPortal(

@@ -14,18 +14,18 @@ const isMac = process.platform === 'darwin';
 const dbPath = defaultDbPath();
 let win: BrowserWindow | null = null;
 
-// Window chrome colors follow the app tokens (--bg in styles/tokens.css).
+// Window chrome colors follow the app tokens (--bg and --text-2 in styles/tokens.css).
 const CHROME = {
-  light: { bg: '#f6f6f3', symbols: '#5d5d57' },
-  dark: { bg: '#141413', symbols: '#a3a39b' },
+  light: { bg: '#f9f9f9', symbols: '#585458' },
+  dark: { bg: '#1b191b', symbols: '#c9c5c9' },
 };
 const chrome = () => (nativeTheme.shouldUseDarkColors ? CHROME.dark : CHROME.light);
 
 function createWindow(): BrowserWindow {
   const c = chrome();
   const w = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    width: 1240,
+    height: 860,
     minWidth: 780,
     minHeight: 540,
     show: false,
@@ -34,7 +34,7 @@ function createWindow(): BrowserWindow {
     titleBarStyle: 'hidden',
     ...(isMac
       ? { trafficLightPosition: { x: 16, y: 16 } }
-      : { titleBarOverlay: { color: c.bg, symbolColor: c.symbols, height: 48 } }),
+      : { titleBarOverlay: { color: c.bg, symbolColor: c.symbols, height: 47 } }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -100,7 +100,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!win || isMac) return;
       const c = chrome();
       win.setBackgroundColor(c.bg);
-      win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbols, height: 48 });
+      win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbols, height: 47 });
     });
 
     win = createWindow();

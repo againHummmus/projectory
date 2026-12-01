@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import type { ProjectActivity, ProjectSummary } from '../../../shared/types';
 import { api, bridge, isMac } from './bridge';
@@ -65,7 +65,8 @@ export function useShortcuts(shortcuts: Shortcut[], enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      // A dialog on top owns the keyboard: Backspace on its button must not leave the screen behind it.
+      if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
       for (const s of ref.current) {
         if (!matches(e, s.key)) continue;
         if (!s.allowInInput && isTyping(e.target)) continue;
@@ -79,18 +80,30 @@ export function useShortcuts(shortcuts: Shortcut[], enabled = true) {
   }, [enabled]);
 }
 
-export function useDebouncedCallback<A extends unknown[]>(fn: (...args: A) => void, ms: number) {
-  const fnRef = useRef(fn);
-  fnRef.current = fn;
-  const timer = useRef<number>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  return useCallback(
-    (...args: A) => {
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => fnRef.current(...args), ms);
-    },
-    [ms],
-  );
+/** Content width of an element, updated when it resizes. 0 until measured. */
+export function useWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
+/** True while the dark theme is on screen, whether it was picked by hand or by the OS. */
+export function useDarkTheme(): boolean {
+  const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => setDark(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return dark;
 }
 
 /** Runs a state update inside a View Transition when supported and motion is allowed. */
