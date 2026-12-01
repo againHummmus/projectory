@@ -1,5 +1,14 @@
 // What a stack label means, independent of the project: its name without a version and its color.
 
+import type { StackInfo } from './types';
+
+/**
+ * Whether the stack says what the project is made of. Git, hosting and package managers alone do not:
+ * the stack typed by hand is still needed then.
+ */
+export const hasMainStack = (stack: StackInfo[]): boolean =>
+  stack.some((s) => s.category !== 'infrastructure' && s.category !== 'tooling');
+
 export type Tone = 'green' | 'pink' | 'orange' | 'blue' | 'gray' | 'red';
 
 /** "Next.js 15" -> "Next.js", "Expo SDK 54" -> "Expo", "Unity 6000.0.23f1" -> "Unity". "AI SDK" stays as it is. */
@@ -17,24 +26,36 @@ export function technologyKey(label: string): string {
 /** Close to the brand color where the palette allows it. Anything else gets a stable color from its name. */
 const TONES: Record<Exclude<Tone, 'red'>, string[]> = {
   blue: [
-    'TypeScript', 'React', 'React Native', 'Tailwind', 'NativeWind', 'Flutter', 'Dart', 'Solid', 'MUI', 'Ant Design',
-    'Mantine', 'PrimeReact', 'tRPC', 'Docker', 'PostgreSQL', 'Python', 'Go', 'Contentful', 'Lottie', 'Nx',
+    'TypeScript', 'React', 'React Native', 'Tailwind', 'NativeWind', 'Flutter', 'Dart', 'Solid', 'SolidStart', 'MUI', 'Ant Design',
+    'Mantine', 'PrimeReact', 'tRPC', 'PostgreSQL', 'Python', 'Go', 'Contentful', 'Lottie',
+    'C', 'C++', 'Kotlin Multiplatform', 'WPF', 'WinForms', 'WordPress', 'WordPress theme', 'WordPress plugin', 'Docusaurus',
+    'Godot', 'LÖVE', 'Phaser', 'SQLite', 'pandas', 'NumPy', 'scikit-learn', 'VS Code extension', 'Capacitor', 'Ionic',
+    'Photoshop', 'Directus', 'CMake',
   ],
   green: [
     'Next.js', 'Electron', 'Node.js', 'Vue', 'Nuxt', 'Supabase', 'Mongoose', 'MongoDB', 'Vuetify', 'PrimeVue', 'Drizzle',
     'GSAP', 'Chakra UI', 'Django', 'Spring', 'DaisyUI',
+    'FastAPI', 'Spring Boot', 'Android', 'Affinity', 'VitePress', 'Chrome extension',
   ],
   pink: [
     'Vite', 'Astro', 'Remix', 'React Router', 'NestJS', 'Gatsby', 'Redux', 'Sass', 'Storybook', 'Apollo', 'GraphQL',
-    'styled-components', 'Emotion', 'Stripe', 'Clerk', 'Appwrite', 'Sanity', 'Turborepo', 'C#', 'Kotlin', 'PHP', 'Ruby',
+    'styled-components', 'Emotion', 'Stripe', 'Clerk', 'Appwrite', 'Sanity', 'C#', 'Kotlin', 'PHP', 'Ruby',
+    '.NET', '.NET MAUI', 'Elixir', 'Phoenix', 'Laravel', 'Rails', 'Jekyll', 'Hugo', 'Strapi', 'Sanity Studio', 'PICO-8',
+    "Ren'Py", 'Figma plugin', 'Figma file', 'Krita', 'Rive', 'Obsidian plugin', 'Obsidian vault', 'Angular', 'Qwik', 'Streamlit',
   ],
   orange: [
-    'Firebase', 'Svelte', 'SvelteKit', 'JavaScript', 'Hono', 'Tauri', 'Bun', 'pnpm', 'Pinia', 'MobX', 'Zustand', 'Convex',
+    'Firebase', 'Svelte', 'SvelteKit', 'JavaScript', 'Hono', 'Tauri', 'Pinia',
+    'Zig', 'Jupyter', 'PyTorch', 'TensorFlow', 'Defold', 'GameMaker', 'Blender', 'Aseprite', 'Raycast extension', 'Starlight', 'MobX', 'Zustand', 'Convex',
     'TanStack Query', 'TanStack Router', 'TanStack Start', 'Anthropic SDK', 'Swift', 'Rust', 'Java', 'Motion', 'Panda CSS',
   ],
   gray: [
     'Unity', 'Expo', 'Expo Router', 'Express', 'Fastify', 'shadcn/ui', 'Radix UI', 'Headless UI', 'HeroUI', 'NextUI',
     'Three.js', 'React Three Fiber', 'MCP SDK', 'OpenAI SDK', 'AI SDK', 'SWR', 'Prisma', 'Better Auth', 'PocketBase',
+    'Unreal Engine', 'Bevy', 'Roblox', 'iOS / macOS', 'Deno', 'Symfony', 'Flask', 'Payload CMS', 'Ghost theme', 'Eleventy', 'Logseq',
+    // Hosting, CI, monorepos, package managers, AI files and git are quiet: they are not what the project is made of.
+    'Docker', 'Docker Compose', 'Helm', 'Kubernetes', 'Terraform', 'Vercel', 'Netlify', 'Cloudflare', 'Fly.io', 'Render', 'Railway',
+    'Expo EAS', 'GitHub Actions', 'GitLab CI', 'Turborepo', 'Nx', 'Lerna', 'pnpm workspaces', 'npm', 'Yarn', 'pnpm', 'Bun', 'Poetry',
+    'uv', 'pip', 'Claude Code', 'MCP', 'AGENTS.md', 'Cursor', 'GitHub Copilot', 'Windsurf', 'Git', 'Git LFS', 'Gradle', 'Maven',
   ],
 };
 

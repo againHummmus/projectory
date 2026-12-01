@@ -84,10 +84,7 @@ const LIBS: Lib[] = [
   ['OpenAI SDK', ['openai']],
   ['AI SDK', ['ai']],
   ['MCP SDK', ['@modelcontextprotocol/sdk']],
-  // Workspace
   ['Storybook', (d) => 'storybook' in d || hasPrefix(d, '@storybook/')],
-  ['Turborepo', ['turbo']],
-  ['Nx', ['nx']],
 ];
 
 /** Labels that carry their major version, e.g. "Tailwind 4". */

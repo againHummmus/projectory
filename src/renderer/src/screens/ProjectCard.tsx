@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { hasMainStack } from '../../../shared/technologies';
 import { linkEnvironment, normalizeUrl, prettyUrl } from '../../../shared/text';
 import {
   STATUSES,
@@ -246,7 +247,7 @@ function Hero({
           <div className="hero__info">
             <div className="hero__stack">
               <StackChips stack={p.stack} />
-              {(manual || !p.stack.length) && (
+              {(manual || !hasMainStack(p.stack)) && (
                 <button className="chip chip--button tone--gray" onClick={() => setEditingStack(true)}>
                   {manual ? 'Edit' : '+ Add stack'}
                 </button>

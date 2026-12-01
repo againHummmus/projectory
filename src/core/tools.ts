@@ -22,7 +22,7 @@ const DEV_SERVERS: [dep: string, port: number][] = [
 ];
 
 function detectDevServer(files: ProjectFiles): DetectedTool | null {
-  const pkg = files.json<PackageJson & { scripts?: Record<string, string> }>('package.json');
+  const pkg = files.json<PackageJson>('package.json');
   const script = pkg?.scripts?.dev ?? pkg?.scripts?.start;
   if (!pkg || typeof script !== 'string') return null;
   const deps = allDeps(pkg);
@@ -42,9 +42,16 @@ export function detectTools(files: ProjectFiles, settings: Pick<Settings, 'edito
       target: files.dir,
     },
   ];
-  if (files.has('ProjectSettings/ProjectVersion.txt')) tools.push({ key: 'unity', name: 'Unity', type: 'engine', target: files.dir });
-  const server = detectDevServer(files);
-  if (server) tools.push(server);
+  // The project folder first, then its parts ("web", "apps/site"). One of each kind is enough.
+  const places = [files, ...files.parts()];
+  const unity = places.find((f) => f.has('ProjectSettings/ProjectVersion.txt'));
+  if (unity) tools.push({ key: 'unity', name: 'Unity', type: 'engine', target: unity.dir });
+  for (const place of places) {
+    const server = detectDevServer(place);
+    if (!server) continue;
+    tools.push(server);
+    break;
+  }
   return tools;
 }
 

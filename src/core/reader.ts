@@ -1,13 +1,14 @@
 // The single read model. The window (via main) and the MCP server both build what they show from here,
 // so Claude always sees exactly what the user sees.
 import fs from 'node:fs';
-import { createProjectFiles, detectStack } from './detectors';
+import { createProjectFiles, detectStack, type ProjectFiles } from './detectors';
 import { getActivity, mapLimit } from './activity';
 import { getGitInfo } from './git';
 import { readIdentity, readReadme } from './identity';
 import { searchDocs, type SearchDoc, type SearchHit } from './search';
 import type { Store } from './store';
 import { noteTitle, noteToText } from '../shared/notes';
+import { hasMainStack } from '../shared/technologies';
 import { fuzzyScore } from '../shared/text';
 import { folderGroup } from './paths';
 import { detectTools, mergeTools } from './tools';
@@ -21,10 +22,12 @@ import {
   type ProjectSummary,
   type ProjectTool,
   type Service,
+  type StackInfo,
   type Tool,
 } from '../shared/types';
 
 export type ActivityProvider = (dir: string) => Promise<ProjectActivity>;
+export type StackProvider = (files: ProjectFiles) => StackInfo[];
 
 /** Claude gets the same data as the user, minus every note with "Visible to Claude" turned off. */
 export type Audience = 'user' | 'claude';
@@ -61,6 +64,7 @@ export class ProjectReader {
     private readonly store: Store,
     private readonly activity: ActivityProvider = getActivity,
     private readonly audience: Audience = 'user',
+    private readonly stack: StackProvider = detectStack,
   ) {}
 
   /** The only place where items are loaded, so a hidden note cannot leak through another method. */
@@ -97,10 +101,11 @@ export class ProjectReader {
         name ||= id.name;
         description ||= id.description;
       }
-      stack = detectStack(files);
+      stack = this.stack(files);
     }
-    if (!stack.length && record.manualStack.length) {
-      stack = [{ id: 'manual', label: record.manualStack[0], details: record.manualStack.slice(1) }];
+    if (!hasMainStack(stack) && record.manualStack.length) {
+      const [label, ...details] = record.manualStack;
+      stack = [{ id: 'manual', label, details, category: 'platform' }, ...stack];
     }
     if (!name) name = record.path ? record.path.split(/[\\/]/).filter(Boolean).pop() ?? 'Untitled' : 'Untitled';
 

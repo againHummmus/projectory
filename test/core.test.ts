@@ -63,6 +63,19 @@ describe('scanner', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
+  it('finds engine and language projects without git, but not folders with loose files', async () => {
+    const tmp = tempDir();
+    const write = (rel: string) => {
+      fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
+      fs.writeFileSync(path.join(tmp, rel), '');
+    };
+    for (const f of ['godot/project.godot', 'unreal/My Game.uproject', 'net/App.sln', 'java/pom.xml', 'unity/ProjectSettings/ProjectVersion.txt']) write(f);
+    for (const f of ['art/chair.blend', 'texts/AGENTS.md', 'notes/README.md', 'half/ProjectSettings/other.txt']) write(f);
+    const found: string[] = [];
+    for await (const p of scanForProjects([tmp])) found.push(path.relative(tmp, p));
+    expect(found.sort()).toEqual(['godot', 'java', 'net', 'unity', 'unreal']);
+  });
+
   it('stops when aborted', async () => {
     const ctrl = new AbortController();
     ctrl.abort();
@@ -211,7 +224,7 @@ describe('reader', () => {
     store.updateProject(idea.id, { manualStack: ['Expo', 'Supabase'] });
     store.updateProject(reader.resolve('glisk').project!.id, { manualStack: ['Cobol'] });
     const byName = Object.fromEntries(reader.listSummaries().map((p) => [p.name, p]));
-    expect(byName['Habit tracker'].stack).toEqual([{ id: 'manual', label: 'Expo', details: ['Supabase'] }]);
+    expect(byName['Habit tracker'].stack).toEqual([{ id: 'manual', label: 'Expo', details: ['Supabase'], category: 'platform' }]);
     expect(byName.glisk.stack[0].label).toBe('Next.js 15');
   });
 

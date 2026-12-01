@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { ProjectReader } from '../core/reader';
 import { noteTitle, noteToMarkdown } from '../shared/notes';
-import { MCP_SERVER_NAME, STATUSES, type ProjectDetail, type ProjectSummary } from '../shared/types';
+import { MCP_SERVER_NAME, STATUSES, type ProjectDetail, type ProjectSummary, type StackCategory } from '../shared/types';
 
 export const SERVER_NAME = MCP_SERVER_NAME;
 
@@ -16,7 +16,8 @@ export const TOOL_DESCRIPTIONS = {
     "Use it when the user asks about their projects in general (\"what am I working on\", \"which projects are paused\", \"what did I touch last week\"), " +
     'or when you need the exact name or id of a project before calling get_project.',
   get_project:
-    'Get the full card of ONE project: status, folder path, tech stack and libraries, links (production, staging…), ' +
+    'Get the full card of ONE project: status, folder path, tech stack and libraries (with the subfolder each part lives in), ' +
+    'hosting and CI configs, design files, package managers, links (production, staging…), ' +
     'local tools (editor, Unity, dev server address), ' +
     "services with links, MCP ids and notes on what they are for (database, design file, tracker, hosting…; for example the Supabase project id to pass to the user's Supabase MCP), " +
     "the user's notes about the project and live git state (branch, list of uncommitted files, unpushed commits, recent commits, GitHub URL). " +
@@ -37,13 +38,20 @@ function text(value: unknown) {
   return { content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] };
 }
 
+const MAIN_STACK: StackCategory[] = ['platform', 'library', 'data'];
+const stackOf = (p: ProjectSummary, ...categories: StackCategory[]) => p.stack.filter((s) => categories.includes(s.category));
+const namesOf = (p: ProjectSummary, category: StackCategory) => {
+  const names = stackOf(p, category).flatMap((s) => [s.label, ...s.details]);
+  return names.length ? names : undefined;
+};
+
 function brief(p: ProjectSummary) {
   return {
     id: p.id,
     name: p.name,
     status: p.status,
     description: p.description || undefined,
-    stack: p.stack.map((s) => [s.label, ...s.details].join(', ')).join('; ') || undefined,
+    stack: stackOf(p, ...MAIN_STACK).map((s) => [s.label, ...s.details].join(', ')).join('; ') || undefined,
     last_activity: p.activity?.lastActivity ?? undefined,
     path: p.path ?? undefined,
     group: p.folderGroup ?? undefined,
@@ -60,7 +68,10 @@ export function formatDetail(p: ProjectDetail) {
     path: p.path ?? '(no folder: this is an idea)',
     group: p.folderGroup ?? undefined,
     folder_state: p.folderState === 'missing' ? 'folder is missing on disk' : undefined,
-    stack: p.stack.map((s) => ({ main: s.label, details: s.details })),
+    stack: stackOf(p, ...MAIN_STACK).map((s) => ({ main: s.label, details: s.details, folder: s.folder })),
+    design_files: namesOf(p, 'design'),
+    hosting_and_ci: namesOf(p, 'infrastructure'),
+    tooling: namesOf(p, 'tooling'),
     links: p.links.map((l) => ({ name: l.name, url: l.url })),
     local_tools: p.tools.map((t) => ({
       name: t.name,

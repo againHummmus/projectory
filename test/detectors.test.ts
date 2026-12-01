@@ -8,7 +8,8 @@ const fx = (name: string) => path.join(__dirname, 'fixtures', name);
 describe('stack detectors', () => {
   it('detects Next.js with notable libraries and package manager', () => {
     expect(detectStack(fx('next-app'))).toEqual([
-      { id: 'node', label: 'Next.js 15', details: ['Tailwind 4', 'Supabase', 'TypeScript', 'pnpm'] },
+      { id: 'node', label: 'Next.js 15', details: ['Tailwind 4', 'Supabase', 'TypeScript'], category: 'platform' },
+      { id: 'pnpm', label: 'pnpm', details: [], category: 'tooling' },
     ]);
   });
 
@@ -18,17 +19,18 @@ describe('stack detectors', () => {
         id: 'node',
         label: 'React 19',
         details: ['shadcn/ui', 'Tailwind 4', 'TanStack Query', 'React Router', 'Zustand', 'Motion', 'Vite', 'TypeScript'],
+        category: 'platform',
       },
     ]);
   });
 
   it('detects Astro', () => {
-    expect(detectStack(fx('astro-site'))).toEqual([{ id: 'node', label: 'Astro 5', details: [] }]);
+    expect(detectStack(fx('astro-site'))).toEqual([{ id: 'node', label: 'Astro 5', details: [], category: 'platform' }]);
   });
 
   it('detects Expo and hides the generic Node result', () => {
     expect(detectStack(fx('expo-app'))).toEqual([
-      { id: 'expo', label: 'Expo SDK 52', details: ['React Native 0.76', 'Expo Router', 'TypeScript'] },
+      { id: 'expo', label: 'Expo SDK 52', details: ['React Native 0.76', 'Expo Router', 'TypeScript'], category: 'platform' },
     ]);
   });
 
@@ -40,13 +42,13 @@ describe('stack detectors', () => {
 
   it('detects Flutter with Dart version and packages', () => {
     expect(detectStack(fx('flutter-app'))).toEqual([
-      { id: 'flutter', label: 'Flutter', details: ['Dart 3.5', 'Supabase', 'Riverpod'] },
+      { id: 'flutter', label: 'Flutter', details: ['Dart 3.5', 'Supabase', 'Riverpod'], category: 'platform' },
     ]);
   });
 
   it('detects Unity with editor version and render pipeline', () => {
     expect(detectStack(fx('unity-game'))).toEqual([
-      { id: 'unity', label: 'Unity 2022.3.21f1', details: ['C#', 'URP', 'Input System'] },
+      { id: 'unity', label: 'Unity 2022.3.21f1', details: ['C#', 'URP', 'Input System'], category: 'platform' },
     ]);
   });
 

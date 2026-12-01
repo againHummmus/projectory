@@ -165,6 +165,10 @@ export interface Root {
   updatedAt: string;
 }
 
+/** Display order: what the project is and what it is built with first, how it is shipped and kept last. */
+export const STACK_CATEGORIES = ['platform', 'library', 'data', 'design', 'infrastructure', 'tooling'] as const;
+export type StackCategory = (typeof STACK_CATEGORIES)[number];
+
 export interface StackInfo {
   /** Detector id, e.g. "node", "expo", "flutter", "unity". */
   id: string;
@@ -172,6 +176,9 @@ export interface StackInfo {
   label: string;
   /** Notable extras: "TypeScript", "Tailwind", "Supabase"… */
   details: string[];
+  category: StackCategory;
+  /** Part of the project it was found in ("web", "apps/api"); absent for the project folder itself. */
+  folder?: string;
 }
 
 export interface GitCommit {

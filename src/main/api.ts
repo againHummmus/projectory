@@ -9,12 +9,12 @@ import { getCommits } from '../core/git';
 import { findProjectIcon, ICON_MIME } from '../core/icon';
 import { readIdentity } from '../core/identity';
 import { defaultDataDir, pathKey } from '../core/paths';
-import { ProjectReader } from '../core/reader';
+import { ProjectReader, type StackProvider } from '../core/reader';
 import { scanForProjects } from '../core/scanner';
 import type { Store } from '../core/store';
 import type { Api, ApiEventName, ApiEvents } from '../shared/api';
 import { normalizeUrl } from '../shared/text';
-import type { ActionResult, ProjectActivity, ScanCandidate } from '../shared/types';
+import type { ActionResult, ProjectActivity, ScanCandidate, StackInfo } from '../shared/types';
 import { appIcon } from './app-icon';
 import { pendingCrash, resolveCrash, writeCrash } from './crash';
 import { findOpenTargets, openInApp, openInEditor, openTool, toolProgram } from './editor';
@@ -22,6 +22,7 @@ import { createLinkPreviews } from './link-preview';
 import { connectMcp, getMcpStatus } from './mcp-connect';
 
 const ACTIVITY_TTL_MS = 30_000;
+const STACK_TTL_MS = 30_000;
 /** Largest place an icon is shown at is 160 px; twice that for high-DPI screens. */
 const ICON_SIZE = 320;
 
@@ -60,7 +61,18 @@ export function createApi(ctx: MainContext): Api {
     activity.set(key, { value, at: Date.now() });
     return value;
   };
-  const reader = new ProjectReader(store, cachedActivity);
+
+  // Detection walks the whole project folder, while the list is rebuilt after every edit (a saved note, for example).
+  const stacks = new Map<string, { value: StackInfo[]; at: number }>();
+  const cachedStack: StackProvider = (files) => {
+    const key = pathKey(files.dir);
+    const hit = stacks.get(key);
+    if (hit && Date.now() - hit.at < STACK_TTL_MS) return hit.value;
+    const value = detectStack(files);
+    stacks.set(key, { value, at: Date.now() });
+    return value;
+  };
+  const reader = new ProjectReader(store, cachedActivity, 'user', cachedStack);
   const linkPreview = createLinkPreviews(path.join(path.dirname(ctx.dbPath), 'link-previews.json'));
 
   const emit = <E extends ApiEventName>(event: E, payload: ApiEvents[E]) => {
