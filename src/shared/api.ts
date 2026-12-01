@@ -3,13 +3,17 @@ import type {
   ActionResult,
   AppInfo,
   CrashReport,
-  Decision,
-  DecisionInput,
+  GitCommit,
   LinkPreview,
   McpStatus,
   McpTarget,
+  Note,
+  OpenAppId,
+  OpenTarget,
   ProjectActivity,
   ProjectDetail,
+  ProjectLink,
+  ProjectLinkInput,
   ProjectPatch,
   ProjectRecord,
   ProjectSummary,
@@ -19,6 +23,7 @@ import type {
   Service,
   ServiceInput,
   Settings,
+  ToolInput,
 } from './types';
 
 export interface Api {
@@ -50,19 +55,43 @@ export interface Api {
   /** Opens a folder picker and attaches the folder to the project. */
   relinkProject(id: string): Promise<boolean>;
   unlinkProject(id: string): Promise<void>;
+  /** The project's own icon as a data URL, or null. */
+  getProjectIcon(id: string): Promise<string | null>;
+  /** Commits of one local branch. */
+  getCommits(id: string, branch: string, count: number): Promise<GitCommit[]>;
+
+  // Links
+  addLink(projectId: string, input: ProjectLinkInput): Promise<ProjectLink>;
+  updateLink(id: string, patch: Partial<ProjectLinkInput>): Promise<void>;
+  deleteLink(id: string): Promise<void>;
+
+  // Local tools. `toolId` is ProjectTool.id, so it can be a detected tool; saving one stores the user's copy.
+  addTool(projectId: string, input: ToolInput): Promise<void>;
+  saveTool(projectId: string, toolId: string, input: ToolInput): Promise<void>;
+  deleteTool(id: string): Promise<void>;
+  openTool(projectId: string, toolId: string): Promise<ActionResult>;
+  /** The program's own icon as a data URL; null when the program is unknown. */
+  getToolIcon(projectId: string, toolId: string): Promise<string | null>;
+  /** Opens a folder picker; null when cancelled. */
+  pickFolder(): Promise<string | null>;
+
+  // Notes
+  addNote(projectId: string, body: string, visible: boolean): Promise<Note>;
+  updateNote(id: string, body: string): Promise<void>;
+  /** Shows the note to Claude or hides it. */
+  setNoteVisible(id: string, visible: boolean): Promise<void>;
+  deleteNote(id: string): Promise<void>;
 
   // Services
   addService(projectId: string, input: ServiceInput): Promise<Service>;
   updateService(id: string, patch: Partial<ServiceInput>): Promise<void>;
   deleteService(id: string): Promise<void>;
 
-  // Decisions
-  addDecision(projectId: string, input: DecisionInput): Promise<Decision>;
-  updateDecision(id: string, patch: Partial<DecisionInput>): Promise<void>;
-  deleteDecision(id: string): Promise<void>;
-
   // Actions
-  openInEditor(id: string): Promise<ActionResult>;
+  /** Apps found on this computer that can open the project. */
+  getOpenTargets(id: string): Promise<OpenTarget[]>;
+  /** Opens the project folder in an app, or in the default editor. */
+  openProject(id: string, app?: OpenAppId): Promise<ActionResult>;
   revealFolder(id: string): Promise<void>;
   openUrl(url: string): Promise<void>;
   openDataFolder(): Promise<void>;
@@ -102,13 +131,26 @@ export const API_METHODS = [
   'deleteProject',
   'relinkProject',
   'unlinkProject',
+  'getProjectIcon',
+  'getCommits',
+  'addLink',
+  'updateLink',
+  'deleteLink',
+  'addTool',
+  'saveTool',
+  'deleteTool',
+  'openTool',
+  'getToolIcon',
+  'pickFolder',
+  'addNote',
+  'updateNote',
+  'setNoteVisible',
+  'deleteNote',
   'addService',
   'updateService',
   'deleteService',
-  'addDecision',
-  'updateDecision',
-  'deleteDecision',
-  'openInEditor',
+  'getOpenTargets',
+  'openProject',
   'revealFolder',
   'openUrl',
   'openDataFolder',

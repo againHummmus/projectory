@@ -1,4 +1,5 @@
 // Small text helpers shared by renderer, main and MCP.
+import type { Environment, ServiceType } from './types';
 
 /**
  * Fuzzy score of `query` against `text`. Higher is better, null if it does not match.
@@ -34,6 +35,7 @@ export function normalizeUrl(raw: string): string | null {
   const v = raw.trim();
   if (!v) return null;
   if (/^https?:\/\//i.test(v)) return v;
+  if (/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(v)) return `http://${v}`;
   if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return null; // other schemes (javascript:, file:) are not opened
   if (/^[\w-]+(\.[\w-]+)+/.test(v)) return `https://${v}`;
   return null;
@@ -48,41 +50,35 @@ export function prettyUrl(raw: string): string {
     .replace(/\/$/, '');
 }
 
-export function todayIso(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 /** Well-known services by host, so a pasted link gets a proper name. */
-const KNOWN_SERVICES: [host: RegExp, name: string][] = [
-  [/(^|\.)figma\.com$/, 'Figma'],
-  [/(^|\.)supabase\.(co|com)$/, 'Supabase'],
-  [/(^|\.)firebase\.google\.com$|(^|\.)console\.firebase\.google\.com$/, 'Firebase'],
-  [/(^|\.)neon\.tech$/, 'Neon'],
-  [/(^|\.)planetscale\.com$/, 'PlanetScale'],
-  [/(^|\.)convex\.dev$/, 'Convex'],
-  [/(^|\.)sanity\.io$/, 'Sanity'],
-  [/(^|\.)vercel\.com$/, 'Vercel'],
-  [/(^|\.)netlify\.(com|app)$/, 'Netlify'],
-  [/(^|\.)cloudflare\.com$/, 'Cloudflare'],
-  [/(^|\.)railway\.(app|com)$/, 'Railway'],
-  [/(^|\.)render\.com$/, 'Render'],
-  [/(^|\.)fly\.io$/, 'Fly.io'],
-  [/(^|\.)github\.com$/, 'GitHub'],
-  [/(^|\.)gitlab\.com$/, 'GitLab'],
-  [/(^|\.)linear\.app$/, 'Linear'],
-  [/youtrack/, 'YouTrack'],
-  [/(^|\.)atlassian\.net$/, 'Jira'],
-  [/(^|\.)trello\.com$/, 'Trello'],
-  [/(^|\.)notion\.(so|site)$/, 'Notion'],
-  [/(^|\.)stripe\.com$/, 'Stripe'],
-  [/(^|\.)sentry\.io$/, 'Sentry'],
-  [/(^|\.)posthog\.com$/, 'PostHog'],
-  [/(^|\.)expo\.dev$/, 'Expo'],
-  [/(^|\.)play\.google\.com$/, 'Google Play'],
-  [/(^|\.)appstoreconnect\.apple\.com$/, 'App Store Connect'],
-  [/(^|\.)claude\.ai$/, 'Claude'],
+const KNOWN_SERVICES: [host: RegExp, name: string, type: ServiceType][] = [
+  [/(^|\.)figma\.com$/, 'Figma', 'design'],
+  [/(^|\.)supabase\.(co|com)$/, 'Supabase', 'database'],
+  [/(^|\.)firebase\.google\.com$|(^|\.)console\.firebase\.google\.com$/, 'Firebase', 'database'],
+  [/(^|\.)neon\.tech$/, 'Neon', 'database'],
+  [/(^|\.)planetscale\.com$/, 'PlanetScale', 'database'],
+  [/(^|\.)convex\.dev$/, 'Convex', 'database'],
+  [/(^|\.)sanity\.io$/, 'Sanity', 'database'],
+  [/(^|\.)vercel\.(com|app)$/, 'Vercel', 'hosting'],
+  [/(^|\.)netlify\.(com|app)$/, 'Netlify', 'hosting'],
+  [/(^|\.)cloudflare\.com$/, 'Cloudflare', 'hosting'],
+  [/(^|\.)railway\.(app|com)$/, 'Railway', 'hosting'],
+  [/(^|\.)render\.com$/, 'Render', 'hosting'],
+  [/(^|\.)fly\.io$/, 'Fly.io', 'hosting'],
+  [/(^|\.)github\.com$/, 'GitHub', 'repository'],
+  [/(^|\.)gitlab\.com$/, 'GitLab', 'repository'],
+  [/(^|\.)linear\.app$/, 'Linear', 'tracker'],
+  [/youtrack/, 'YouTrack', 'tracker'],
+  [/(^|\.)atlassian\.net$/, 'Jira', 'tracker'],
+  [/(^|\.)trello\.com$/, 'Trello', 'tracker'],
+  [/(^|\.)notion\.(so|site)$/, 'Notion', 'docs'],
+  [/(^|\.)stripe\.com$/, 'Stripe', 'payments'],
+  [/(^|\.)sentry\.io$/, 'Sentry', 'analytics'],
+  [/(^|\.)posthog\.com$/, 'PostHog', 'analytics'],
+  [/(^|\.)expo\.dev$/, 'Expo', 'hosting'],
+  [/(^|\.)play\.google\.com$/, 'Google Play', 'hosting'],
+  [/(^|\.)appstoreconnect\.apple\.com$/, 'App Store Connect', 'hosting'],
+  [/(^|\.)claude\.ai$/, 'Claude', 'other'],
 ];
 
 export function hostOf(raw: string): string | null {
@@ -97,7 +93,22 @@ export function hostOf(raw: string): string | null {
 
 /** "https://www.figma.com/design/…" -> "Figma"; null for unknown hosts. */
 export function serviceNameFromUrl(raw: string): string | null {
+  return knownService(raw)?.[1] ?? null;
+}
+
+/** "https://www.figma.com/design/…" -> "design"; null for unknown hosts. */
+export function serviceTypeFromUrl(raw: string): ServiceType | null {
+  return knownService(raw)?.[2] ?? null;
+}
+
+function knownService(raw: string) {
   const host = hostOf(raw);
-  if (!host) return null;
-  return KNOWN_SERVICES.find(([re]) => re.test(host))?.[1] ?? null;
+  return host ? KNOWN_SERVICES.find(([re]) => re.test(host)) : undefined;
+}
+
+/** A project link's environment follows from its name, so it is not stored. */
+export function linkEnvironment(name: string): Environment {
+  if (/\b(prod|production|live)\b/i.test(name)) return 'production';
+  if (/\b(stage|staging|preview|dev|test|beta)\b/i.test(name)) return 'staging';
+  return 'other';
 }

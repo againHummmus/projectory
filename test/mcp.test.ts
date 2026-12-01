@@ -18,9 +18,36 @@ let dbPath: string;
 function seed(file: string) {
   const store = new Store(openDatabase(file));
   const glisk = store.createProject({ path: path.join(FIXTURES, 'next-app') });
-  store.updateProject(glisk.id, { name: 'Glisk', nextStep: 'Finish payments', prodUrl: 'https://glisk.app' });
-  store.addService(glisk.id, { name: 'Supabase', url: '', mcpId: 'qwertyuiop', purpose: 'Database and auth' });
-  store.addDecision(glisk.id, { decision: 'Auth via Supabase', why: 'The database is already there', rejected: 'Clerk', decidedAt: '2026-10-01' });
+  store.updateProject(glisk.id, { name: 'Glisk' });
+  store.addLink(glisk.id, { name: 'production', url: 'https://glisk.app' });
+  store.addService(glisk.id, {
+    name: 'Supabase',
+    url: '',
+    type: 'database', environment: 'other', noteVisible: true,
+    mcpId: 'qwertyuiop',
+    note: 'Database and auth',
+  });
+  store.addTool(glisk.id, { name: 'Blender', type: 'app', target: '', note: 'hidden zebra', noteVisible: false });
+  store.addNote(
+    glisk.id,
+    JSON.stringify({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Auth' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Rejected Clerk', marks: [{ type: 'bold' }] }] },
+      ],
+    }),
+  );
+  store.addNote(
+    glisk.id,
+    JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'private zebra' }] }] }),
+    false,
+  );
+  // Left over from older versions: Claude must not see what the window no longer shows.
+  store.db.prepare("UPDATE projects SET next_step = 'legacy step'").run();
+  store.db
+    .prepare("INSERT INTO decisions (id, project_id, decision, decided_at, created_at, updated_at) VALUES ('d', ?, 'legacy decision', 'x', 'x', 'x')")
+    .run(glisk.id);
   const carrot = store.createProject({ path: path.join(FIXTURES, 'expo-app') });
   store.updateProject(carrot.id, { status: 'paused' });
   store.createProject({ name: 'Habit tracker' });
@@ -37,7 +64,7 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 async function connectInMemory() {
   const server = createMcpServer(() => {
     const store = new Store(openDatabase(dbPath, { readOnly: true }));
-    return { reader: new ProjectReader(store), close: () => store.close() };
+    return { reader: new ProjectReader(store, undefined, 'claude'), close: () => store.close() };
   });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.connect(a);
@@ -67,15 +94,16 @@ describe('MCP tools', () => {
     expect(paused.projects.map((p: { name: string }) => p.name)).toEqual(['carrot']);
   });
 
-  it('get_project returns services with MCP ids, decisions and stack', async () => {
+  it('get_project returns links, services with MCP ids, notes and stack', async () => {
     const client = await connectInMemory();
     const card = JSON.parse(textOf(await client.callTool({ name: 'get_project', arguments: { project: 'glisk' } })));
     expect(card.name).toBe('Glisk');
-    expect(card.next_step).toBe('Finish payments');
-    expect(card.services[0]).toMatchObject({ name: 'Supabase', mcp_id: 'qwertyuiop' });
-    expect(card.decisions[0].rejected).toBe('Clerk');
+    expect(card.services[0]).toMatchObject({ name: 'Supabase', type: 'database', mcp_id: 'qwertyuiop', note: 'Database and auth' });
+    expect(card.notes[0]).toMatchObject({ title: 'Auth', text: 'Auth\n\n**Rejected Clerk**' });
     expect(card.stack[0].main).toBe('Next.js 15');
-    expect(card.production_url).toBe('https://glisk.app');
+    expect(card.links).toEqual([{ name: 'production', url: 'https://glisk.app' }]);
+    expect(card.local_tools.map((t: { name: string }) => t.name)).toContain('Blender');
+    expect(JSON.stringify(card)).not.toMatch(/zebra|legacy (step|decision)/);
   });
 
   it('get_project explains when nothing matches', async () => {
@@ -83,10 +111,12 @@ describe('MCP tools', () => {
     expect(textOf(await client.callTool({ name: 'get_project', arguments: { project: 'nonexistent' } }))).toMatch(/list_projects/);
   });
 
-  it('search finds projects by service and decision text', async () => {
+  it('search finds projects by note text and skips hidden or retired data', async () => {
     const client = await connectInMemory();
     const res = JSON.parse(textOf(await client.callTool({ name: 'search', arguments: { query: 'clerk' } })));
     expect(res.results[0].name).toBe('Glisk');
+    for (const query of ['zebra', 'legacy step', 'legacy decision'])
+      expect(textOf(await client.callTool({ name: 'search', arguments: { query } }))).toMatch(/^Nothing found/);
   });
 
   it('reports missing data instead of failing', async () => {
@@ -114,12 +144,16 @@ describe.runIf(fs.existsSync(builtServer) && electronBin && fs.existsSync(electr
     const transport = new StdioClientTransport({
       command: electronBin,
       args: [builtServer],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PROJECT_ORGANIZER_DB: dbPath } as Record<string, string>,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PROJECTORY_DB: dbPath } as Record<string, string>,
     });
     const client = new Client({ name: 'e2e', version: '1' });
     await client.connect(transport);
     const res = JSON.parse(textOf(await client.callTool({ name: 'list_projects', arguments: {} })));
     expect(res.count).toBe(3);
+    // The built entry point must use the restricted reader too.
+    const card = textOf(await client.callTool({ name: 'get_project', arguments: { project: 'glisk' } }));
+    expect(card).toMatch(/Blender/);
+    expect(card).not.toMatch(/zebra|legacy (step|decision)/);
     await client.close();
   }, 20000);
 });

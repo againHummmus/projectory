@@ -4,23 +4,78 @@ import type { Db } from './db';
 import { pathKey } from './paths';
 import {
   DEFAULT_SETTINGS,
+  ENVIRONMENTS,
+  SERVICE_TYPES,
   STATUSES,
-  type Decision,
-  type DecisionInput,
+  TOOL_TYPES,
+  type Note,
+  type ProjectLink,
+  type ProjectLinkInput,
   type ProjectPatch,
   type ProjectRecord,
   type ProjectStatus,
   type Root,
   type Service,
   type ServiceInput,
+  type ServiceType,
   type Settings,
+  type Tool,
+  type ToolInput,
+  type ToolType,
 } from '../shared/types';
 
 type Row = Record<string, unknown>;
+type Columns = Record<string, string | number | null>;
+/** Tables of things that belong to a project and have a position. */
+type ItemTable = 'links' | 'tools' | 'services' | 'notes';
 
 const now = () => new Date().toISOString();
 const str = (v: unknown) => (v == null ? '' : String(v));
 const strOrNull = (v: unknown) => (v == null ? null : String(v));
+const oneOf = <T extends string>(values: readonly T[], v: unknown, fallback: T): T =>
+  (values as readonly unknown[]).includes(v) ? (v as T) : fallback;
+
+function strings(json: unknown): string[] {
+  try {
+    const v: unknown = JSON.parse(str(json));
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Maps input fields to columns, skipping the ones that are not in the patch. */
+function columns(entries: [column: string, value: string | boolean | undefined][]): Columns {
+  const out: Columns = {};
+  for (const [column, value] of entries) {
+    if (value !== undefined) out[column] = typeof value === 'boolean' ? Number(value) : value.trim();
+  }
+  return out;
+}
+
+const linkColumns = (v: Partial<ProjectLinkInput>) =>
+  columns([
+    ['name', v.name],
+    ['url', v.url],
+  ]);
+const toolColumns = (v: Partial<ToolInput>) =>
+  columns([
+    ['name', v.name],
+    ['type', v.type],
+    ['target', v.target],
+    ['note', v.note],
+    ['note_visible', v.noteVisible],
+  ]);
+const serviceColumns = (v: Partial<ServiceInput>) =>
+  columns([
+    ['name', v.name],
+    ['url', v.url],
+    ['type', v.type],
+    ['environment', v.environment],
+    ['mcp_id', v.mcpId],
+    ['note', v.note],
+    ['note_visible', v.noteVisible],
+  ]);
 
 function toProject(r: Row): ProjectRecord {
   return {
@@ -28,9 +83,9 @@ function toProject(r: Row): ProjectRecord {
     path: strOrNull(r.path),
     name: strOrNull(r.name),
     description: strOrNull(r.description),
-    status: (STATUSES as readonly string[]).includes(str(r.status)) ? (r.status as ProjectStatus) : 'active',
-    nextStep: str(r.next_step),
-    prodUrl: str(r.link_prod),
+    status: oneOf(STATUSES, r.status, 'active'),
+    manualStack: strings(r.manual_stack),
+    repoUrl: str(r.repo_url),
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
   };
@@ -42,22 +97,52 @@ function toService(r: Row): Service {
     projectId: str(r.project_id),
     name: str(r.name),
     url: str(r.url),
+    type: oneOf(Object.keys(SERVICE_TYPES) as ServiceType[], r.type, 'other'),
+    environment: oneOf(ENVIRONMENTS, r.environment, 'other'),
     mcpId: str(r.mcp_id),
-    purpose: str(r.purpose),
+    note: str(r.note),
+    noteVisible: !!r.note_visible,
     position: Number(r.position) || 0,
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
   };
 }
 
-function toDecision(r: Row): Decision {
+function toLink(r: Row): ProjectLink {
   return {
     id: str(r.id),
     projectId: str(r.project_id),
-    decision: str(r.decision),
-    why: str(r.why),
-    rejected: str(r.rejected),
-    decidedAt: str(r.decided_at),
+    name: str(r.name),
+    url: str(r.url),
+    position: Number(r.position) || 0,
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+function toTool(r: Row): Tool {
+  return {
+    id: str(r.id),
+    projectId: str(r.project_id),
+    name: str(r.name),
+    type: oneOf(Object.keys(TOOL_TYPES) as ToolType[], r.type, 'other'),
+    target: str(r.target),
+    note: str(r.note),
+    noteVisible: !!r.note_visible,
+    detectedKey: strOrNull(r.detected_key),
+    position: Number(r.position) || 0,
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+function toNote(r: Row): Note {
+  return {
+    id: str(r.id),
+    projectId: str(r.project_id),
+    body: str(r.body),
+    visible: !!r.visible,
+    position: Number(r.position) || 0,
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
   };
@@ -95,17 +180,16 @@ export class Store {
     path?: string | null;
     name?: string | null;
     status?: ProjectStatus;
-    nextStep?: string;
   }): ProjectRecord {
     const id = randomUUID();
     const ts = now();
     const p = input.path ? path.resolve(input.path) : null;
     this.db
       .prepare(
-        `INSERT INTO projects (id, path, path_key, name, status, next_step, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO projects (id, path, path_key, name, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, p, p ? pathKey(p) : null, input.name ?? null, input.status ?? (p ? 'active' : 'idea'), input.nextStep ?? '', ts, ts);
+      .run(id, p, p ? pathKey(p) : null, input.name ?? null, input.status ?? (p ? 'active' : 'idea'), ts, ts);
     return this.getProject(id)!;
   }
 
@@ -123,8 +207,9 @@ export class Store {
       if (!(STATUSES as readonly string[]).includes(patch.status)) throw new Error(`Unknown status ${patch.status}`);
       set('status', patch.status);
     }
-    if (patch.nextStep !== undefined) set('next_step', patch.nextStep);
-    if (patch.prodUrl !== undefined) set('link_prod', patch.prodUrl.trim());
+    if (patch.manualStack !== undefined)
+      set('manual_stack', JSON.stringify([...new Set(patch.manualStack.map((s) => s.trim()).filter(Boolean))]));
+    if (patch.repoUrl !== undefined) set('repo_url', patch.repoUrl.trim());
     if (sets.length) {
       set('updated_at', now());
       this.db.prepare(`UPDATE projects SET ${sets.join(', ')} WHERE id = ?`).run(...values, id);
@@ -145,96 +230,75 @@ export class Store {
     this.db.prepare('DELETE FROM projects WHERE id = ?').run(id);
   }
 
-  // ---------- services ----------
+  // ---------- links, tools, services, notes ----------
+
+  listLinks(projectId?: string): ProjectLink[] {
+    return this.listItems('links', projectId).map(toLink);
+  }
+
+  addLink(projectId: string, input: ProjectLinkInput): ProjectLink {
+    return toLink(this.addItem('links', projectId, linkColumns(input)));
+  }
+
+  updateLink(id: string, patch: Partial<ProjectLinkInput>): void {
+    this.updateItem('links', id, linkColumns(patch));
+  }
+
+  deleteLink(id: string): void {
+    this.deleteItem('links', id);
+  }
+
+  listTools(projectId?: string): Tool[] {
+    return this.listItems('tools', projectId).map(toTool);
+  }
+
+  /** `detectedKey` is set when the user edits a tool found on disk. */
+  addTool(projectId: string, input: ToolInput, detectedKey: string | null = null): Tool {
+    return toTool(this.addItem('tools', projectId, { ...toolColumns(input), detected_key: detectedKey }));
+  }
+
+  updateTool(id: string, patch: Partial<ToolInput>): void {
+    this.updateItem('tools', id, toolColumns(patch));
+  }
+
+  deleteTool(id: string): void {
+    this.deleteItem('tools', id);
+  }
 
   listServices(projectId?: string): Service[] {
-    const rows = projectId
-      ? this.db.prepare('SELECT * FROM services WHERE project_id = ? ORDER BY position, created_at').all(projectId)
-      : this.db.prepare('SELECT * FROM services ORDER BY project_id, position, created_at').all();
-    return (rows as Row[]).map(toService);
+    return this.listItems('services', projectId).map(toService);
   }
 
   addService(projectId: string, input: ServiceInput): Service {
-    const id = randomUUID();
-    const ts = now();
-    const pos = this.db
-      .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM services WHERE project_id = ?')
-      .get(projectId) as { p: number };
-    this.db
-      .prepare(
-        `INSERT INTO services (id, project_id, name, url, mcp_id, purpose, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(id, projectId, input.name.trim(), input.url.trim(), input.mcpId.trim(), input.purpose.trim(), pos.p, ts, ts);
-    this.touchProject(projectId);
-    return toService(this.db.prepare('SELECT * FROM services WHERE id = ?').get(id) as Row);
+    return toService(this.addItem('services', projectId, serviceColumns(input)));
   }
 
   updateService(id: string, patch: Partial<ServiceInput>): void {
-    const cols: Record<keyof ServiceInput, string> = { name: 'name', url: 'url', mcpId: 'mcp_id', purpose: 'purpose' };
-    const sets: string[] = [];
-    const values: string[] = [];
-    for (const k of Object.keys(cols) as (keyof ServiceInput)[]) {
-      if (patch[k] !== undefined) {
-        sets.push(`${cols[k]} = ?`);
-        values.push(patch[k]!.trim());
-      }
-    }
-    if (!sets.length) return;
-    this.db.prepare(`UPDATE services SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).run(...values, now(), id);
-    this.touchProjectOf('services', id);
+    this.updateItem('services', id, serviceColumns(patch));
   }
 
   deleteService(id: string): void {
-    this.touchProjectOf('services', id);
-    this.db.prepare('DELETE FROM services WHERE id = ?').run(id);
+    this.deleteItem('services', id);
   }
 
-  // ---------- decisions ----------
-
-  listDecisions(projectId?: string): Decision[] {
-    const rows = projectId
-      ? this.db.prepare('SELECT * FROM decisions WHERE project_id = ? ORDER BY decided_at DESC, created_at DESC').all(projectId)
-      : this.db.prepare('SELECT * FROM decisions ORDER BY decided_at DESC, created_at DESC').all();
-    return (rows as Row[]).map(toDecision);
+  listNotes(projectId?: string): Note[] {
+    return this.listItems('notes', projectId).map(toNote);
   }
 
-  addDecision(projectId: string, input: DecisionInput): Decision {
-    const id = randomUUID();
-    const ts = now();
-    this.db
-      .prepare(
-        `INSERT INTO decisions (id, project_id, decision, why, rejected, decided_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(id, projectId, input.decision.trim(), input.why.trim(), input.rejected.trim(), input.decidedAt, ts, ts);
-    this.touchProject(projectId);
-    return toDecision(this.db.prepare('SELECT * FROM decisions WHERE id = ?').get(id) as Row);
+  addNote(projectId: string, body: string, visible = true): Note {
+    return toNote(this.addItem('notes', projectId, { body, visible: Number(visible) }));
   }
 
-  updateDecision(id: string, patch: Partial<DecisionInput>): void {
-    const cols: Record<keyof DecisionInput, string> = {
-      decision: 'decision',
-      why: 'why',
-      rejected: 'rejected',
-      decidedAt: 'decided_at',
-    };
-    const sets: string[] = [];
-    const values: string[] = [];
-    for (const k of Object.keys(cols) as (keyof DecisionInput)[]) {
-      if (patch[k] !== undefined) {
-        sets.push(`${cols[k]} = ?`);
-        values.push(patch[k]!.trim());
-      }
-    }
-    if (!sets.length) return;
-    this.db.prepare(`UPDATE decisions SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).run(...values, now(), id);
-    this.touchProjectOf('decisions', id);
+  updateNote(id: string, body: string): void {
+    this.updateItem('notes', id, { body });
   }
 
-  deleteDecision(id: string): void {
-    this.touchProjectOf('decisions', id);
-    this.db.prepare('DELETE FROM decisions WHERE id = ?').run(id);
+  setNoteVisible(id: string, visible: boolean): void {
+    this.updateItem('notes', id, { visible: Number(visible) });
+  }
+
+  deleteNote(id: string): void {
+    this.deleteItem('notes', id);
   }
 
   // ---------- roots & ignored ----------
@@ -301,11 +365,50 @@ export class Store {
 
   // ---------- helpers ----------
 
+  // Table and column names below come only from this file, values are always bound.
+
+  private listItems(table: ItemTable, projectId?: string): Row[] {
+    return (
+      projectId
+        ? this.db.prepare(`SELECT * FROM ${table} WHERE project_id = ? ORDER BY position, created_at`).all(projectId)
+        : this.db.prepare(`SELECT * FROM ${table} ORDER BY project_id, position, created_at`).all()
+    ) as Row[];
+  }
+
+  private addItem(table: ItemTable, projectId: string, values: Columns): Row {
+    const id = randomUUID();
+    const ts = now();
+    const { p } = this.db
+      .prepare(`SELECT COALESCE(MAX(position), -1) + 1 AS p FROM ${table} WHERE project_id = ?`)
+      .get(projectId) as { p: number };
+    const row: Columns = { id, project_id: projectId, ...values, position: p, created_at: ts, updated_at: ts };
+    const cols = Object.keys(row);
+    this.db
+      .prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
+      .run(...Object.values(row));
+    this.touchProject(projectId);
+    return this.db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as Row;
+  }
+
+  private updateItem(table: ItemTable, id: string, values: Columns): void {
+    const cols = Object.keys(values);
+    if (!cols.length) return;
+    this.db
+      .prepare(`UPDATE ${table} SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+      .run(...Object.values(values), now(), id);
+    this.touchProjectOf(table, id);
+  }
+
+  private deleteItem(table: ItemTable, id: string): void {
+    this.touchProjectOf(table, id);
+    this.db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+  }
+
   private touchProject(projectId: string): void {
     this.db.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(now(), projectId);
   }
 
-  private touchProjectOf(table: 'services' | 'decisions', id: string): void {
+  private touchProjectOf(table: ItemTable, id: string): void {
     const r = this.db.prepare(`SELECT project_id FROM ${table} WHERE id = ?`).get(id) as Row | undefined;
     if (r) this.touchProject(str(r.project_id));
   }

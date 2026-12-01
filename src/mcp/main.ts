@@ -17,8 +17,8 @@ const server = createMcpServer(() => {
   if (!fs.existsSync(dbPath)) return null;
   // Opened per call: always fresh data, and a read-only handle can never modify anything.
   const store = new Store(openDatabase(dbPath, { readOnly: true }));
-  return { reader: new ProjectReader(store), close: () => store.close() };
-}, process.env.PROJECT_ORGANIZER_VERSION || '0.1.0');
+  return { reader: new ProjectReader(store, undefined, 'claude'), close: () => store.close() };
+}, process.env.PROJECTORY_VERSION || '0.1.0');
 
 server.connect(new StdioServerTransport()).catch((err) => {
   process.stderr.write(`projectory MCP failed to start: ${String(err)}\n`);

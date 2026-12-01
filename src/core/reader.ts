@@ -7,19 +7,35 @@ import { getGitInfo } from './git';
 import { readIdentity, readReadme } from './identity';
 import { searchDocs, type SearchDoc, type SearchHit } from './search';
 import type { Store } from './store';
+import { noteTitle, noteToText } from '../shared/notes';
 import { fuzzyScore } from '../shared/text';
 import { folderGroup } from './paths';
+import { detectTools, mergeTools } from './tools';
 import {
-  type Decision,
   type FolderState,
+  type Note,
   type ProjectActivity,
   type ProjectDetail,
+  type ProjectLink,
   type ProjectRecord,
   type ProjectSummary,
+  type ProjectTool,
   type Service,
+  type Tool,
 } from '../shared/types';
 
 export type ActivityProvider = (dir: string) => Promise<ProjectActivity>;
+
+/** Claude gets the same data as the user, minus every note with "Visible to Claude" turned off. */
+export type Audience = 'user' | 'claude';
+
+/** Everything the user typed about a project. */
+interface ProjectItems {
+  links: ProjectLink[];
+  tools: Tool[];
+  services: Service[];
+  notes: Note[];
+}
 
 export function folderState(record: ProjectRecord): FolderState {
   if (!record.path) return 'none';
@@ -44,13 +60,29 @@ export class ProjectReader {
   constructor(
     private readonly store: Store,
     private readonly activity: ActivityProvider = getActivity,
+    private readonly audience: Audience = 'user',
   ) {}
 
+  /** The only place where items are loaded, so a hidden note cannot leak through another method. */
+  private loadItems(projectId?: string): (id: string) => ProjectItems {
+    const visible = <T extends { note: string; noteVisible: boolean }>(item: T): T =>
+      this.audience === 'claude' && !item.noteVisible ? { ...item, note: '' } : item;
+    const links = groupBy(this.store.listLinks(projectId));
+    const tools = groupBy(this.store.listTools(projectId).map(visible));
+    const services = groupBy(this.store.listServices(projectId).map(visible));
+    const notes = groupBy(this.store.listNotes(projectId).filter((n) => this.audience === 'user' || n.visible));
+    return (id) => ({
+      links: links.get(id) ?? [],
+      tools: tools.get(id) ?? [],
+      services: services.get(id) ?? [],
+      notes: notes.get(id) ?? [],
+    });
+  }
+
   /** Summary without git (instant). */
-  summarize(
+  private summarize(
     record: ProjectRecord,
-    services: Service[],
-    decisions: Decision[],
+    items: ProjectItems,
     activity: ProjectActivity | null = null,
     roots: string[] = this.store.listRoots().map((r) => r.path),
   ): ProjectSummary {
@@ -67,12 +99,17 @@ export class ProjectReader {
       }
       stack = detectStack(files);
     }
+    if (!stack.length && record.manualStack.length) {
+      stack = [{ id: 'manual', label: record.manualStack[0], details: record.manualStack.slice(1) }];
+    }
     if (!name) name = record.path ? record.path.split(/[\\/]/).filter(Boolean).pop() ?? 'Untitled' : 'Untitled';
 
     const keywords = [
-      ...services.flatMap((s) => [s.name, s.mcpId, s.purpose, s.url]),
-      ...decisions.flatMap((d) => [d.decision, d.why, d.rejected]),
-      record.prodUrl,
+      ...items.links.flatMap((l) => [l.name, l.url]),
+      ...items.tools.flatMap((t) => [t.name, t.target, t.note]),
+      ...items.services.flatMap((s) => [s.name, s.mcpId, s.note, s.url]),
+      ...items.notes.map((n) => noteToText(n.body)),
+      record.repoUrl,
       ...stack.flatMap((s) => [s.label, ...s.details]),
       record.path ?? '',
     ]
@@ -85,26 +122,20 @@ export class ProjectReader {
       name,
       description,
       status: record.status,
-      nextStep: record.nextStep,
       path: record.path,
       folderGroup: record.path ? folderGroup(record.path, roots) : null,
       folderState: state,
       stack,
       activity: state === 'ok' ? activity : null,
-      serviceCount: services.length,
-      decisionCount: decisions.length,
       keywords,
       updatedAt: record.updatedAt,
     };
   }
 
   listSummaries(activityById: Record<string, ProjectActivity> = {}): ProjectSummary[] {
-    const services = groupBy(this.store.listServices());
-    const decisions = groupBy(this.store.listDecisions());
+    const itemsOf = this.loadItems();
     const roots = this.store.listRoots().map((r) => r.path);
-    return this.store
-      .listProjects()
-      .map((r) => this.summarize(r, services.get(r.id) ?? [], decisions.get(r.id) ?? [], activityById[r.id] ?? null, roots));
+    return this.store.listProjects().map((r) => this.summarize(r, itemsOf(r.id), activityById[r.id] ?? null, roots));
   }
 
   /** Summaries with live activity for every project (used by MCP; the window streams it instead). */
@@ -119,16 +150,28 @@ export class ProjectReader {
   async getDetail(id: string): Promise<ProjectDetail | null> {
     const record = this.store.getProject(id);
     if (!record) return null;
-    const services = this.store.listServices(id);
-    const decisions = this.store.listDecisions(id);
-    const base = this.summarize(record, services, decisions);
+    const items = this.loadItems(id)(id);
+    const base = this.summarize(record, items);
     let git = null;
+    const tools = this.mergedTools(record, items.tools);
     if (base.folderState === 'ok' && record.path) {
       const [activity, info] = await Promise.all([this.activity(record.path), getGitInfo(record.path)]);
       base.activity = activity;
       git = info;
     }
-    return { ...base, record, services, decisions, git };
+    return { ...base, record, ...items, tools, git };
+  }
+
+  /** Local tools alone: much cheaper than the whole card, which also runs git. */
+  getTools(id: string): ProjectTool[] {
+    const record = this.store.getProject(id);
+    return record ? this.mergedTools(record, this.loadItems(id)(id).tools) : [];
+  }
+
+  private mergedTools(record: ProjectRecord, stored: Tool[]): ProjectTool[] {
+    const detected =
+      record.path && folderState(record) === 'ok' ? detectTools(createProjectFiles(record.path), this.store.getSettings()) : [];
+    return mergeTools(detected, stored);
   }
 
   /** Finds a project by id, exact name, or fuzzy name. Returns candidates when ambiguous. */
@@ -155,29 +198,33 @@ export class ProjectReader {
   }
 
   search(query: string, limit = 20): SearchHit[] {
-    const services = groupBy(this.store.listServices());
-    const decisions = groupBy(this.store.listDecisions());
+    const itemsOf = this.loadItems();
     const roots = this.store.listRoots().map((r) => r.path);
     const docs: SearchDoc[] = this.store.listProjects().map((r) => {
-      const s = this.summarize(r, services.get(r.id) ?? [], decisions.get(r.id) ?? [], null, roots);
+      const items = itemsOf(r.id);
+      const s = this.summarize(r, items, null, roots);
       const fields: SearchDoc['fields'] = [
         { field: 'name', text: s.name, weight: 10 },
         { field: 'description', text: s.description, weight: 5 },
-        { field: 'next_step', text: s.nextStep, weight: 5 },
         { field: 'status', text: s.status, weight: 2 },
         { field: 'stack', text: s.stack.map((x) => [x.label, ...x.details].join(' ')).join(', '), weight: 6 },
         { field: 'path', text: s.path ?? '', weight: 1 },
       ];
-      if (r.prodUrl) fields.push({ field: 'production_url', text: r.prodUrl, weight: 3 });
+      if (r.repoUrl) fields.push({ field: 'repository_url', text: r.repoUrl, weight: 2 });
       if (s.folderGroup) fields.push({ field: 'folder_group', text: s.folderGroup, weight: 2 });
-      for (const sv of services.get(r.id) ?? [])
-        fields.push({ field: `service:${sv.name}`, text: [sv.name, sv.purpose, sv.mcpId, sv.url].join(' — '), weight: 6 });
-      for (const d of decisions.get(r.id) ?? [])
+      for (const l of items.links) fields.push({ field: `link:${l.name}`, text: [l.name, l.url].join(' — '), weight: 3 });
+      for (const sv of items.services)
         fields.push({
-          field: `decision:${d.decidedAt}`,
-          text: [d.decision, d.why && `Why: ${d.why}`, d.rejected && `Rejected: ${d.rejected}`].filter(Boolean).join(' '),
-          weight: 4,
+          field: `service:${sv.name}`,
+          text: [sv.name, sv.note, sv.mcpId, sv.url].filter(Boolean).join(' — '),
+          weight: 6,
         });
+      for (const t of items.tools)
+        fields.push({ field: `tool:${t.name}`, text: [t.name, t.note, t.target].filter(Boolean).join(' — '), weight: 3 });
+      for (const n of items.notes) {
+        const text = noteToText(n.body);
+        if (text) fields.push({ field: `note:${noteTitle(n.body)}`, text, weight: 4 });
+      }
       if (s.folderState === 'ok' && r.path) {
         const readme = readReadme(createProjectFiles(r.path), 100 * 1024);
         if (readme) fields.push({ field: 'readme', text: readme, weight: 1 });

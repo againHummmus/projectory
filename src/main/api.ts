@@ -2,9 +2,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, dialog, nativeTheme, shell } from 'electron';
+import { BrowserWindow, dialog, nativeImage, nativeTheme, shell } from 'electron';
 import { getActivity, mapLimit } from '../core/activity';
 import { createProjectFiles, detectStack } from '../core/detectors';
+import { getCommits } from '../core/git';
+import { findProjectIcon, ICON_MIME } from '../core/icon';
 import { readIdentity } from '../core/identity';
 import { defaultDataDir, pathKey } from '../core/paths';
 import { ProjectReader } from '../core/reader';
@@ -12,13 +14,31 @@ import { scanForProjects } from '../core/scanner';
 import type { Store } from '../core/store';
 import type { Api, ApiEventName, ApiEvents } from '../shared/api';
 import { normalizeUrl } from '../shared/text';
-import type { ProjectActivity, ScanCandidate } from '../shared/types';
+import type { ActionResult, ProjectActivity, ScanCandidate } from '../shared/types';
+import { appIcon } from './app-icon';
 import { pendingCrash, resolveCrash, writeCrash } from './crash';
-import { openInEditor } from './editor';
+import { findOpenTargets, openInApp, openInEditor, openTool, toolProgram } from './editor';
 import { createLinkPreviews } from './link-preview';
 import { connectMcp, getMcpStatus } from './mcp-connect';
 
 const ACTIVITY_TTL_MS = 30_000;
+/** Largest place an icon is shown at is 160 px; twice that for high-DPI screens. */
+const ICON_SIZE = 320;
+
+function readIcon(dir: string): string | null {
+  const file = findProjectIcon(createProjectFiles(dir));
+  if (!file) return null;
+  const ext = path.extname(file).toLowerCase();
+  const data = fs.readFileSync(file);
+  if (ext === '.png' || ext === '.jpg' || ext === '.jpeg') {
+    const image = nativeImage.createFromBuffer(data);
+    const { width, height } = image.getSize();
+    if (Math.max(width, height) > ICON_SIZE) {
+      return image.resize(width >= height ? { width: ICON_SIZE } : { height: ICON_SIZE }).toDataURL();
+    }
+  }
+  return `data:${ICON_MIME[ext]};base64,${data.toString('base64')}`;
+}
 
 export interface MainContext {
   store: Store;
@@ -93,6 +113,20 @@ export function createApi(ctx: MainContext): Api {
     const p = store.getProject(id);
     if (!p) throw new Error('Project not found');
     return p;
+  };
+
+  const pickFolder = async (): Promise<string | null> => {
+    const win = ctx.getWindow();
+    const opts: Electron.OpenDialogOptions = { properties: ['openDirectory'], title: 'Project folder' };
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    return res.canceled ? null : (res.filePaths[0] ?? null);
+  };
+
+  const requireFolder = (id: string): { dir: string } | { error: ActionResult } => {
+    const p = requireProject(id);
+    if (!p.path) return { error: { ok: false, error: 'The project has no folder' } };
+    if (!fs.existsSync(p.path)) return { error: { ok: false, error: 'Project folder not found' } };
+    return { dir: p.path };
   };
 
   return {
@@ -227,14 +261,12 @@ export function createApi(ctx: MainContext): Api {
     },
     async relinkProject(id) {
       requireProject(id);
-      const win = ctx.getWindow();
-      const opts: Electron.OpenDialogOptions = { properties: ['openDirectory'], title: 'Project folder' };
-      const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
-      if (res.canceled || !res.filePaths[0]) return false;
-      const other = store.findProjectByPath(res.filePaths[0]);
+      const dir = await pickFolder();
+      if (!dir) return false;
+      const other = store.findProjectByPath(dir);
       if (other && other.id !== id) throw new Error('This folder is already linked to another project');
-      store.unignorePath(res.filePaths[0]);
-      store.setProjectPath(id, res.filePaths[0]);
+      store.unignorePath(dir);
+      store.setProjectPath(id, dir);
       changed();
       return true;
     },
@@ -245,7 +277,78 @@ export function createApi(ctx: MainContext): Api {
       changed();
     },
 
-    // ----- services & decisions -----
+    async getProjectIcon(id) {
+      const dir = store.getProject(id)?.path;
+      try {
+        return dir ? readIcon(dir) : null;
+      } catch {
+        return null; // an unreadable icon is the same as no icon
+      }
+    },
+    async getCommits(id, branch, count) {
+      const dir = requireProject(id).path;
+      return dir ? getCommits(dir, Math.min(count, 200), branch) : [];
+    },
+
+    // ----- links, tools, notes, services -----
+    async addLink(projectId, input) {
+      requireProject(projectId);
+      const l = store.addLink(projectId, input);
+      changed();
+      return l;
+    },
+    async updateLink(id, patch) {
+      store.updateLink(id, patch);
+      changed();
+    },
+    async deleteLink(id) {
+      store.deleteLink(id);
+      changed();
+    },
+    async addTool(projectId, input) {
+      requireProject(projectId);
+      store.addTool(projectId, input);
+      changed();
+    },
+    async saveTool(projectId, toolId, input) {
+      const tool = reader.getTools(projectId).find((t) => t.id === toolId);
+      if (!tool) throw new Error('Tool not found');
+      if (tool.stored) store.updateTool(tool.id, input);
+      else store.addTool(projectId, input, tool.detectedKey);
+      changed();
+    },
+    async deleteTool(id) {
+      store.deleteTool(id);
+      changed();
+    },
+    async openTool(projectId, toolId) {
+      const tool = reader.getTools(projectId).find((t) => t.id === toolId);
+      if (!tool) return { ok: false, error: 'Tool not found' };
+      return openTool(tool, store.getSettings());
+    },
+    async getToolIcon(projectId, toolId) {
+      const tool = reader.getTools(projectId).find((t) => t.id === toolId);
+      return tool ? appIcon(toolProgram(tool, store.getSettings())) : null;
+    },
+    pickFolder,
+    async addNote(projectId, body, visible) {
+      requireProject(projectId);
+      const n = store.addNote(projectId, body, visible);
+      changed();
+      return n;
+    },
+    async updateNote(id, body) {
+      store.updateNote(id, body);
+      changed();
+    },
+    async setNoteVisible(id, visible) {
+      store.setNoteVisible(id, visible);
+      changed();
+    },
+    async deleteNote(id) {
+      store.deleteNote(id);
+      changed();
+    },
     async addService(projectId, input) {
       requireProject(projectId);
       const s = store.addService(projectId, input);
@@ -260,27 +363,18 @@ export function createApi(ctx: MainContext): Api {
       store.deleteService(id);
       changed();
     },
-    async addDecision(projectId, input) {
-      requireProject(projectId);
-      const d = store.addDecision(projectId, input);
-      changed();
-      return d;
-    },
-    async updateDecision(id, patch) {
-      store.updateDecision(id, patch);
-      changed();
-    },
-    async deleteDecision(id) {
-      store.deleteDecision(id);
-      changed();
-    },
 
     // ----- actions -----
-    async openInEditor(id) {
+    async getOpenTargets(id) {
       const p = requireProject(id);
-      if (!p.path) return { ok: false, error: 'The project has no folder' };
-      if (!fs.existsSync(p.path)) return { ok: false, error: 'Project folder not found' };
-      return openInEditor(p.path, store.getSettings());
+      const targets = findOpenTargets(p.path, store.getSettings());
+      return Promise.all(targets.map(async ({ program, ...t }) => ({ ...t, icon: await appIcon(program) })));
+    },
+    async openProject(id, app) {
+      const folder = requireFolder(id);
+      if ('error' in folder) return folder.error;
+      const settings = store.getSettings();
+      return app ? openInApp(app, folder.dir, settings) : openInEditor(folder.dir, settings);
     },
     async revealFolder(id) {
       const p = requireProject(id);

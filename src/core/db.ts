@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { serviceNameFromUrl } from '../shared/text';
+import { serviceNameFromUrl, serviceTypeFromUrl } from '../shared/text';
 
 export type Db = DatabaseSync;
 
@@ -94,6 +94,66 @@ const MIGRATIONS: Migration[] = [
     }
     for (const [col] of kinds) db.exec(`ALTER TABLE projects DROP COLUMN ${col}`);
   },
+  // v3: several project links instead of one, local tools, notes, service type / environment / note visibility.
+  // The app no longer uses projects.next_step and the decisions table. Their data is kept on purpose.
+  (db) => {
+    db.exec(`
+      CREATE TABLE links (
+        id          TEXT PRIMARY KEY,
+        project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        name        TEXT NOT NULL DEFAULT '',
+        url         TEXT NOT NULL DEFAULT '',
+        position    INTEGER NOT NULL DEFAULT 0,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+      );
+      CREATE INDEX links_project ON links(project_id);
+      CREATE TABLE tools (
+        id            TEXT PRIMARY KEY,
+        project_id    TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        name          TEXT NOT NULL DEFAULT '',
+        type          TEXT NOT NULL DEFAULT 'other',
+        target        TEXT NOT NULL DEFAULT '',
+        note          TEXT NOT NULL DEFAULT '',
+        note_visible  INTEGER NOT NULL DEFAULT 1,
+        detected_key  TEXT,
+        position      INTEGER NOT NULL DEFAULT 0,
+        created_at    TEXT NOT NULL,
+        updated_at    TEXT NOT NULL,
+        UNIQUE (project_id, detected_key)
+      );
+      CREATE TABLE notes (
+        id          TEXT PRIMARY KEY,
+        project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        body        TEXT NOT NULL DEFAULT '',
+        position    INTEGER NOT NULL DEFAULT 0,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+      );
+      CREATE INDEX notes_project ON notes(project_id);
+      ALTER TABLE services RENAME COLUMN purpose TO note;
+      ALTER TABLE services ADD COLUMN type TEXT NOT NULL DEFAULT 'other';
+      ALTER TABLE services ADD COLUMN environment TEXT NOT NULL DEFAULT 'other';
+      ALTER TABLE services ADD COLUMN note_visible INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE projects ADD COLUMN manual_stack TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE projects ADD COLUMN repo_url TEXT NOT NULL DEFAULT '';
+    `);
+    const ts = new Date().toISOString();
+    const addLink = db.prepare(
+      "INSERT INTO links (id, project_id, name, url, position, created_at, updated_at) VALUES (?, ?, 'production', ?, 0, ?, ?)",
+    );
+    const projects = db.prepare("SELECT id, link_prod FROM projects WHERE TRIM(link_prod) <> ''").all() as Record<string, string>[];
+    for (const p of projects) addLink.run(randomUUID(), p.id, p.link_prod.trim(), ts, ts);
+    db.exec('ALTER TABLE projects DROP COLUMN link_prod');
+
+    const setType = db.prepare('UPDATE services SET type = ? WHERE id = ?');
+    for (const s of db.prepare('SELECT id, url FROM services').all() as Record<string, string>[]) {
+      const type = serviceTypeFromUrl(s.url);
+      if (type) setType.run(type, s.id);
+    }
+  },
+  // v4: a project note can be hidden from Claude.
+  `ALTER TABLE notes ADD COLUMN visible INTEGER NOT NULL DEFAULT 1;`,
 ];
 
 export interface OpenOptions {

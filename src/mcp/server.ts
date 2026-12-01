@@ -3,26 +3,28 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { ProjectReader } from '../core/reader';
+import { noteTitle, noteToMarkdown } from '../shared/notes';
 import { MCP_SERVER_NAME, STATUSES, type ProjectDetail, type ProjectSummary } from '../shared/types';
 
 export const SERVER_NAME = MCP_SERVER_NAME;
 
 export const TOOL_DESCRIPTIONS = {
   list_projects:
-    "List all of the user's projects tracked in Project Organizer: local code projects found on disk and ideas without a folder. " +
-    'For each: id, name, status (active, idea, paused, shipped, abandoned), one-line description, tech stack, last activity, next step, folder path ' +
+    "List all of the user's projects tracked in Projectory: local code projects found on disk and ideas without a folder. " +
+    'For each: id, name, status (active, idea, paused, shipped, abandoned), one-line description, tech stack, last activity, folder path ' +
     'and the folder group the user keeps it in (e.g. "Personal", "Work"). ' +
     "Use it when the user asks about their projects in general (\"what am I working on\", \"which projects are paused\", \"what did I touch last week\"), " +
     'or when you need the exact name or id of a project before calling get_project.',
   get_project:
-    'Get the full card of ONE project: status, next step, folder path, detected tech stack and libraries, production URL, ' +
-    "services with links, MCP ids and purpose (database, design file, tracker, hosting…; for example the Supabase project id to pass to the user's Supabase MCP), " +
-    'decision log (what was decided, why, what was rejected) and live git state (branch, list of uncommitted files, unpushed commits, recent commits, GitHub URL). ' +
-    'Use it for any question about a specific project: its stack, where its database or design lives, which service does what, what to do next, why something was decided. ' +
+    'Get the full card of ONE project: status, folder path, tech stack and libraries, links (production, staging…), ' +
+    'local tools (editor, Unity, dev server address), ' +
+    "services with links, MCP ids and notes on what they are for (database, design file, tracker, hosting…; for example the Supabase project id to pass to the user's Supabase MCP), " +
+    "the user's notes about the project and live git state (branch, list of uncommitted files, unpushed commits, recent commits, GitHub URL). " +
+    'Use it for any question about a specific project: its stack, where its database or design lives, which service does what, how to run it, what the user wrote down about it. ' +
     'Accepts the project name (case-insensitive, partial is fine) or id.',
   search:
-    'Full-text search across ALL projects: names, descriptions, next steps, stacks, production URLs, folder groups, services (name, purpose, MCP id, link), decision log and README files. ' +
-    'Use it when the user asks which project uses or mentions something ("which projects use Supabase?", "where did we reject Firebase?", "what has a Stripe integration?"), ' +
+    "Full-text search across ALL projects: names, descriptions, stacks, links, folder groups, local tools, services (name, note, MCP id, link), the user's notes and README files. " +
+    'Use it when the user asks which project uses or mentions something ("which projects use Supabase?", "where did I write about the launch?", "what has a Stripe integration?"), ' +
     "or when it is unclear which project a question is about. Returns matching projects with snippets; then call get_project for details.",
 } as const;
 
@@ -43,7 +45,6 @@ function brief(p: ProjectSummary) {
     description: p.description || undefined,
     stack: p.stack.map((s) => [s.label, ...s.details].join(', ')).join('; ') || undefined,
     last_activity: p.activity?.lastActivity ?? undefined,
-    next_step: p.nextStep || undefined,
     path: p.path ?? undefined,
     group: p.folderGroup ?? undefined,
     folder: p.folderState === 'missing' ? 'missing on disk' : p.folderState === 'none' ? 'no folder (idea)' : undefined,
@@ -56,27 +57,33 @@ export function formatDetail(p: ProjectDetail) {
     name: p.name,
     status: p.status,
     description: p.description || undefined,
-    next_step: p.nextStep || '(not set)',
     path: p.path ?? '(no folder: this is an idea)',
     group: p.folderGroup ?? undefined,
     folder_state: p.folderState === 'missing' ? 'folder is missing on disk' : undefined,
     stack: p.stack.map((s) => ({ main: s.label, details: s.details })),
-    production_url: p.record.prodUrl || undefined,
+    links: p.links.map((l) => ({ name: l.name, url: l.url })),
+    local_tools: p.tools.map((t) => ({
+      name: t.name,
+      type: t.type,
+      target: t.target || undefined,
+      problem: t.missing ? 'target not found on disk' : undefined,
+      note: t.note || undefined,
+    })),
     services: p.services.map((s) => ({
       name: s.name,
-      purpose: s.purpose || undefined,
+      type: s.type,
+      environment: s.environment === 'other' ? undefined : s.environment,
+      note: s.note || undefined,
       mcp_id: s.mcpId || undefined,
       url: s.url || undefined,
     })),
     services_note: p.services.some((s) => s.mcpId)
       ? "mcp_id is the identifier to pass to the user's already connected MCP server for that service (e.g. Supabase project_id). Secrets are never stored here."
       : undefined,
-    decisions: p.decisions.map((d) => ({
-      date: d.decidedAt,
-      decision: d.decision,
-      why: d.why || undefined,
-      rejected: d.rejected || undefined,
-    })),
+    notes: p.notes
+      .map((n) => ({ title: noteTitle(n.body), text: noteToMarkdown(n.body), updated: n.updatedAt.slice(0, 10) }))
+      .filter((n) => n.text),
+    repository_url: (!p.git?.webUrl && p.record.repoUrl) || undefined,
     git: p.git
       ? {
           branch: p.git.branch,
@@ -98,7 +105,7 @@ export function createMcpServer(openReader: ReaderFactory, version = '0.0.0'): M
     { name: SERVER_NAME, version },
     {
       instructions:
-        "Project Organizer knows all of the user's projects: where they live on disk, their stack, services with ids, decisions and next steps. " +
+        "Projectory knows all of the user's projects: where they live on disk, their stack, links, local tools, services with ids and the user's notes. " +
         'It is read-only. Prefer it over guessing when the user mentions one of their projects by name.',
     },
   );

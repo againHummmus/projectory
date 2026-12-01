@@ -3,18 +3,39 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { openDatabase } from '../src/core/db';
-import { parseLog, parseStatus, remoteToWebUrl } from '../src/core/git';
+import { createProjectFiles } from '../src/core/detectors';
+import { getCommits, getGitInfo, parseLog, parseStatus, remoteToWebUrl } from '../src/core/git';
+import { findProjectIcon } from '../src/core/icon';
+import { copyLegacyData } from '../src/core/legacy';
 import { folderGroup } from '../src/core/paths';
 import { ProjectReader } from '../src/core/reader';
 import { scanForProjects } from '../src/core/scanner';
 import { searchDocs, tokenize } from '../src/core/search';
 import { Store } from '../src/core/store';
+import { detectTools, mergeTools } from '../src/core/tools';
+import { noteTitle, noteToMarkdown, noteToText } from '../src/shared/notes';
 import { detectSecret } from '../src/shared/secrets';
 import { parseHead } from '../src/main/link-preview';
-import { fuzzyScore, normalizeUrl, serviceNameFromUrl } from '../src/shared/text';
+import { fuzzyScore, linkEnvironment, normalizeUrl, serviceNameFromUrl, serviceTypeFromUrl } from '../src/shared/text';
+import type { ServiceInput, ToolInput } from '../src/shared/types';
 
 const FIXTURES = path.join(__dirname, 'fixtures');
+const service = (v: Partial<ServiceInput>): ServiceInput => ({
+  name: '',
+  url: '',
+  type: 'other',
+  environment: 'other',
+  mcpId: '',
+  note: '',
+  noteVisible: true,
+  ...v,
+});
+const tool = (v: Partial<ToolInput>): ToolInput => ({ name: '', type: 'other', target: '', note: '', noteVisible: true, ...v });
+const noteBody = (...paragraphs: string[]) =>
+  JSON.stringify({ type: 'doc', content: paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) });
+const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'projectory-'));
 const noActivity = async () => ({ hasGit: false, branch: null, changedFiles: 0, lastActivity: null });
 
 describe('scanner', () => {
@@ -75,25 +96,41 @@ describe('store', () => {
 
   it('updates fields, empty overrides fall back to auto', () => {
     const p = store.createProject({ path: path.join(FIXTURES, 'next-app') });
-    store.updateProject(p.id, { name: 'Glisk', nextStep: 'Fix login', prodUrl: 'glisk.app' });
+    store.updateProject(p.id, { name: 'Glisk', manualStack: ['Expo', ' Expo ', '', 'Supabase'], repoUrl: ' github.com/me/glisk ' });
     let r = store.getProject(p.id)!;
     expect(r.name).toBe('Glisk');
-    expect(r.prodUrl).toBe('glisk.app');
+    expect(r.manualStack).toEqual(['Expo', 'Supabase']);
+    expect(r.repoUrl).toBe('github.com/me/glisk');
     store.updateProject(p.id, { name: '  ' });
     r = store.getProject(p.id)!;
     expect(r.name).toBeNull();
     expect(() => store.updateProject(p.id, { status: 'nope' as never })).toThrow();
   });
 
-  it('keeps services ordered and cascades deletes', () => {
+  it('keeps links, tools, services and notes ordered and cascades deletes', () => {
     const p = store.createProject({ name: 'x' });
-    store.addService(p.id, { name: 'Supabase', url: '', mcpId: 'abcd1234', purpose: 'Database and auth' });
-    store.addService(p.id, { name: 'Vercel', url: '', mcpId: '', purpose: 'Hosting' });
-    store.addDecision(p.id, { decision: 'Supabase', why: 'Fast', rejected: 'Firebase', decidedAt: '2026-11-01' });
-    expect(store.listServices(p.id).map((s) => s.name)).toEqual(['Supabase', 'Vercel']);
+    store.addService(p.id, service({ name: 'Supabase', mcpId: 'abcd1234', note: 'Database and auth' }));
+    store.addService(p.id, service({ name: 'Vercel', type: 'hosting', environment: 'production' }));
+    store.addLink(p.id, { name: 'production', url: 'glisk.app' });
+    store.addTool(p.id, tool({ name: 'Blender', type: 'app', target: '/apps/blender' }));
+    store.addNote(p.id, noteBody('Hello'));
+    expect(store.listServices(p.id).map((s) => [s.name, s.type, s.environment])).toEqual([
+      ['Supabase', 'other', 'other'],
+      ['Vercel', 'hosting', 'production'],
+    ]);
     store.deleteProject(p.id);
-    expect(store.listServices()).toEqual([]);
-    expect(store.listDecisions()).toEqual([]);
+    expect([store.listServices(), store.listLinks(), store.listTools(), store.listNotes()]).toEqual([[], [], [], []]);
+  });
+
+  it('updates only the given fields, including booleans', () => {
+    const p = store.createProject({ name: 'x' });
+    const s = store.addService(p.id, service({ name: 'Vercel', note: 'Hosting' }));
+    store.updateService(s.id, { noteVisible: false });
+    expect(store.listServices(p.id)[0]).toMatchObject({ name: 'Vercel', note: 'Hosting', noteVisible: false });
+    const t = store.addTool(p.id, tool({ name: 'VS Code' }), 'editor');
+    store.updateTool(t.id, { name: 'Cursor' });
+    expect(store.listTools(p.id)[0]).toMatchObject({ name: 'Cursor', detectedKey: 'editor', noteVisible: true });
+    expect(() => store.addTool(p.id, tool({}), 'editor')).toThrow(); // one override per detected tool
   });
 
   it('stores settings and roots, remembers ignored paths', () => {
@@ -115,8 +152,11 @@ describe('reader', () => {
     store = new Store(openDatabase(':memory:'));
     reader = new ProjectReader(store, noActivity);
     const glisk = store.createProject({ path: path.join(FIXTURES, 'next-app') });
-    store.addService(glisk.id, { name: 'Supabase', url: 'https://supabase.com/dashboard/project/qwerty', mcpId: 'qwertyuiop', purpose: 'Main database and auth' });
-    store.addDecision(glisk.id, { decision: 'Auth via Supabase', why: 'Already have the database', rejected: 'Clerk, too expensive', decidedAt: '2026-10-02' });
+    store.addService(glisk.id, service({ name: 'Supabase', url: 'https://supabase.com/dashboard/project/qwerty', mcpId: 'qwertyuiop', note: 'Main database and auth' }));
+    store.addService(glisk.id, service({ name: 'Stripe', note: 'Ask Olga about refunds', noteVisible: false }));
+    store.addTool(glisk.id, tool({ name: 'Figma desktop', note: 'Private shortcut zebra', noteVisible: false }));
+    store.addNote(glisk.id, noteBody('Why not Clerk', 'Too expensive at our volume'));
+    store.addNote(glisk.id, noteBody('Private walrus'), false);
     store.createProject({ path: path.join(FIXTURES, 'astro-site') });
     store.createProject({ path: path.join(FIXTURES, 'gone-folder') });
     store.createProject({ name: 'Habit tracker' });
@@ -138,9 +178,44 @@ describe('reader', () => {
     expect(reader.resolve('zzz').project).toBeNull();
   });
 
-  it('searches services, decisions and READMEs', () => {
+  it('hides notes that are not visible to Claude everywhere, and only from Claude', async () => {
+    const id = reader.resolve('glisk').project!.id;
+    const claude = new ProjectReader(store, noActivity, 'claude');
+    for (const word of ['olga', 'zebra', 'walrus']) {
+      expect(reader.search(word)).toHaveLength(1);
+      expect(claude.search(word)).toEqual([]);
+      expect(JSON.stringify(reader.listSummaries()).toLowerCase()).toContain(word);
+      expect(JSON.stringify(claude.listSummaries()).toLowerCase()).not.toContain(word);
+      expect(JSON.stringify(await reader.getDetail(id)).toLowerCase()).toContain(word);
+      expect(JSON.stringify(await claude.getDetail(id)).toLowerCase()).not.toContain(word);
+    }
+    expect((await claude.getDetail(id))?.services[0].note).toBe('Main database and auth');
+  });
+
+  it('hides and shows a note without touching its text', async () => {
+    const id = reader.resolve('glisk').project!.id;
+    const claude = new ProjectReader(store, noActivity, 'claude');
+    const [first] = store.listNotes(id);
+    store.setNoteVisible(first.id, false);
+    expect((await claude.getDetail(id))?.notes).toEqual([]);
+    store.updateNote(first.id, noteBody('Edited while hidden'));
+    expect(claude.search('edited')).toEqual([]);
+    store.setNoteVisible(first.id, true);
+    expect(claude.search('edited')).toHaveLength(1);
+  });
+
+  it('uses the manual stack only while nothing is detected', () => {
+    const idea = reader.resolve('tracker').project!;
+    store.updateProject(idea.id, { manualStack: ['Expo', 'Supabase'] });
+    store.updateProject(reader.resolve('glisk').project!.id, { manualStack: ['Cobol'] });
+    const byName = Object.fromEntries(reader.listSummaries().map((p) => [p.name, p]));
+    expect(byName['Habit tracker'].stack).toEqual([{ id: 'manual', label: 'Expo', details: ['Supabase'] }]);
+    expect(byName.glisk.stack[0].label).toBe('Next.js 15');
+  });
+
+  it('searches services, notes and READMEs', () => {
     expect(reader.search('supabase').map((h) => h.projectName)).toEqual(['glisk']);
-    expect(reader.search('clerk')[0].matches[0].field).toMatch(/^decision:/);
+    expect(reader.search('clerk')[0].matches[0].field).toBe('note:Why not Clerk');
     expect(reader.search('design engineering')[0].projectName).toBe('blog');
     expect(reader.search('supabase blog')).toEqual([]);
   });
@@ -149,12 +224,13 @@ describe('reader', () => {
     const id = reader.resolve('glisk').project!.id;
     const d = await reader.getDetail(id);
     expect(d?.services[0].mcpId).toBe('qwertyuiop');
-    expect(d?.decisions).toHaveLength(1);
+    expect(d?.notes.map((n) => n.visible)).toEqual([true, false]);
+    expect(d?.tools.map((t) => t.name)).toEqual(['VS Code', 'Figma desktop']);
   });
 });
 
-describe('migration v2: links become services', () => {
-  it('moves design / database / tracker links into services and keeps prod', () => {
+describe('migrations', () => {
+  it('v2 turns design / database / tracker links into services, v3 turns prod into a project link', () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'po-mig-')), 'v1.db');
     // Build a v1 database by hand.
     const v1 = new DatabaseSync(file);
@@ -173,20 +249,183 @@ describe('migration v2: links become services', () => {
       CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);
       INSERT INTO projects (id, name, link_prod, link_design, link_tracker, created_at, updated_at)
         VALUES ('p1', 'Glisk', 'glisk.app', 'https://www.figma.com/design/abc', 'linear.app/glisk', 'x', 'x');
+      UPDATE projects SET next_step = 'Finish payments';
+      INSERT INTO decisions (id, project_id, decision, decided_at, created_at, updated_at)
+        VALUES ('d1', 'p1', 'Use Supabase', '2026-10-01', 'x', 'x');
       INSERT INTO services (id, project_id, name, position, created_at, updated_at) VALUES ('s1', 'p1', 'Supabase', 0, 'x', 'x');
       PRAGMA user_version = 1;
     `);
     v1.close();
 
     const store = new Store(openDatabase(file));
-    expect(store.getProject('p1')?.prodUrl).toBe('glisk.app');
-    expect(store.listServices('p1').map((s) => [s.name, s.purpose, s.url])).toEqual([
-      ['Supabase', '', ''],
-      ['Figma', 'Design', 'https://www.figma.com/design/abc'],
-      ['Linear', 'Tracker', 'linear.app/glisk'],
+    expect(store.listLinks('p1').map((l) => [l.name, l.url])).toEqual([['production', 'glisk.app']]);
+    expect(store.listServices('p1').map((s) => [s.name, s.note, s.type, s.url, s.noteVisible])).toEqual([
+      ['Supabase', '', 'other', '', true],
+      ['Figma', 'Design', 'design', 'https://www.figma.com/design/abc', true],
+      ['Linear', 'Tracker', 'tracker', 'linear.app/glisk', true],
     ]);
+    // Next steps and decisions left the interface, not the database.
+    expect(store.db.prepare('SELECT next_step FROM projects').get()).toEqual({ next_step: 'Finish payments' });
+    expect(store.db.prepare('SELECT decision FROM decisions').get()).toEqual({ decision: 'Use Supabase' });
     store.close();
   });
+});
+
+describe('migration v4', () => {
+  it('keeps notes written before it and leaves them visible', () => {
+    const file = path.join(tempDir(), 'v3.db');
+    const store = new Store(openDatabase(file));
+    const p = store.createProject({ name: 'x' });
+    store.addNote(p.id, noteBody('Old note'));
+    store.db.exec('ALTER TABLE notes DROP COLUMN visible; PRAGMA user_version = 3');
+    store.close();
+    const upgraded = new Store(openDatabase(file));
+    expect(upgraded.listNotes(p.id).map((n) => [noteTitle(n.body), n.visible])).toEqual([['Old note', true]]);
+    upgraded.close();
+  });
+});
+
+describe('data folder after the rename', () => {
+  it('copies the old database with its write-ahead log, once, and leaves the original alone', () => {
+    const oldDir = path.join(tempDir(), 'Project Organizer');
+    const newDir = path.join(tempDir(), 'Projectory');
+    const old = new Store(openDatabase(path.join(oldDir, 'projects.db')));
+    old.createProject({ name: 'Glisk' });
+    // The old app is still open here, so the row may exist only in the WAL file.
+    expect(copyLegacyData(oldDir, newDir)).toBe(true);
+
+    const fresh = new Store(openDatabase(path.join(newDir, 'projects.db')));
+    expect(fresh.listProjects().map((p) => p.name)).toEqual(['Glisk']);
+    fresh.createProject({ name: 'Only in the new one' });
+    expect(old.listProjects()).toHaveLength(1);
+    expect(copyLegacyData(oldDir, newDir)).toBe(false);
+    expect(fresh.listProjects()).toHaveLength(2);
+    old.close();
+    fresh.close();
+  });
+
+  it('does nothing on a fresh install and fails loudly on a broken database', () => {
+    const newDir = path.join(tempDir(), 'Projectory');
+    expect(copyLegacyData(path.join(tempDir(), 'nope'), newDir)).toBe(false);
+    const oldDir = tempDir();
+    fs.writeFileSync(path.join(oldDir, 'projects.db'), 'this is not a database at all, just some text');
+    expect(() => copyLegacyData(oldDir, newDir)).toThrow();
+    expect(fs.existsSync(path.join(newDir, 'projects.db'))).toBe(false);
+  });
+});
+
+describe('local tools', () => {
+  const files = (name: string) => createProjectFiles(path.join(FIXTURES, name));
+  const names = (name: string) => detectTools(files(name), { editor: 'vscode' }).map((t) => t.name);
+
+  it('finds the editor, Unity and dev servers', () => {
+    expect(names('unity-game')).toEqual(['VS Code', 'Unity']);
+    expect(names('flutter-app')).toEqual(['VS Code']);
+    const dir = tempDir();
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ scripts: { dev: 'vite --port 4000' }, devDependencies: { vite: '^8.0.0' } }),
+    );
+    expect(detectTools(createProjectFiles(dir), { editor: 'cursor' })).toMatchObject([
+      { name: 'Cursor', target: dir },
+      { name: 'Dev server', target: 'localhost:4000' },
+    ]);
+  });
+
+  it('replaces a detected tool with the edited copy and flags missing paths', () => {
+    const base = { projectId: 'p', position: 0, createdAt: '', updatedAt: '' };
+    const detected = detectTools(files('unity-game'), { editor: 'vscode' });
+    const gone = path.join(tempDir(), 'gone');
+    const merged = mergeTools(detected, [
+      { ...base, id: 't1', ...tool({ name: 'My editor', type: 'editor', target: gone }), detectedKey: 'editor' },
+      { ...base, id: 't2', ...tool({ name: 'API', type: 'server', target: 'localhost:8000' }), detectedKey: null },
+    ]);
+    expect(merged.map((t) => [t.id, t.name, t.stored, t.missing])).toEqual([
+      ['t1', 'My editor', true, true],
+      ['detected:unity', 'Unity', false, false],
+      ['t2', 'API', true, false],
+    ]);
+  });
+});
+
+describe('project icons', () => {
+  it('prefers the icon declared by Expo and stays inside the project folder', () => {
+    const parent = tempDir();
+    const dir = path.join(parent, 'app');
+    fs.mkdirSync(path.join(dir, 'public'), { recursive: true });
+    expect(findProjectIcon(createProjectFiles(dir))).toBeNull();
+    fs.writeFileSync(path.join(parent, 'secret.png'), 'x');
+    fs.writeFileSync(path.join(dir, 'public', 'favicon.ico'), 'x');
+    fs.writeFileSync(path.join(dir, 'app.json'), JSON.stringify({ expo: { icon: '../secret.png' } }));
+    expect(path.basename(findProjectIcon(createProjectFiles(dir))!)).toBe('favicon.ico');
+    fs.writeFileSync(path.join(dir, 'brand.png'), 'x');
+    fs.writeFileSync(path.join(dir, 'app.json'), JSON.stringify({ expo: { icon: './brand.png' } }));
+    expect(path.basename(findProjectIcon(createProjectFiles(dir))!)).toBe('brand.png');
+  });
+});
+
+describe('notes', () => {
+  const text = (t: string, ...marks: object[]) => ({ type: 'text', text: t, marks });
+  const p = (...content: object[]) => ({ type: 'paragraph', content });
+  const body = JSON.stringify({
+    type: 'doc',
+    content: [
+      p(),
+      { type: 'heading', attrs: { level: 2 }, content: [text('Launch plan')] },
+      p(text('Ship '), text('soon', { type: 'bold' }), text(', see '), text('docs', { type: 'link', attrs: { href: 'https://x.y' } })),
+      {
+        type: 'taskList',
+        content: [
+          { type: 'taskItem', attrs: { checked: true }, content: [p(text('Payments'))] },
+          {
+            type: 'taskItem',
+            attrs: { checked: false },
+            content: [p(text('Store page')), { type: 'bulletList', content: [{ type: 'listItem', content: [p(text('Screenshots'))] }] }],
+          },
+        ],
+      },
+      { type: 'codeBlock', attrs: { language: 'sh' }, content: [text('npm run dist')] },
+      { type: 'blockquote', content: [p(text('one')), p(text('two'))] },
+    ],
+  });
+
+  it('turns into Markdown for Claude', () => {
+    expect(noteToMarkdown(body)).toBe(
+      [
+        '## Launch plan',
+        'Ship **soon**, see [docs](https://x.y)',
+        '- [x] Payments\n- [ ] Store page\n      - Screenshots',
+        '```sh\nnpm run dist\n```',
+        '> one\n> \n> two',
+      ].join('\n\n'),
+    );
+  });
+
+  it('takes the title from the first line with text', () => {
+    expect(noteTitle(body)).toBe('Launch plan');
+    expect(noteToText(body)).toContain('Payments\nStore page\nScreenshots');
+    for (const bad of ['', 'not json', '{}', 'null', '[]']) expect([noteTitle(bad), noteToMarkdown(bad)]).toEqual(['', '']);
+  });
+});
+
+describe('git branches', () => {
+  it('lists branches and reads the log of one without checking it out', async () => {
+    const dir = tempDir();
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir, stdio: 'pipe' });
+    git('init', '-b', 'main');
+    git('commit', '--allow-empty', '-m', 'first');
+    git('checkout', '-b', 'feature/trim');
+    git('commit', '--allow-empty', '-m', 'second');
+    git('checkout', 'main');
+    const info = await getGitInfo(dir);
+    expect(info?.branch).toBe('main');
+    expect([...(info?.branches ?? [])].sort()).toEqual(['feature/trim', 'main']);
+    expect(info?.commits.map((c) => c.subject)).toEqual(['first']);
+    expect((await getCommits(dir, 5, 'feature/trim')).map((c) => c.subject)).toEqual(['second', 'first']);
+    expect(await getCommits(dir, 5, '--all')).toEqual([]);
+    expect((await getGitInfo(dir))?.branch).toBe('main');
+  }, 20000);
 });
 
 describe('link preview parsing', () => {
@@ -210,6 +449,8 @@ describe('link preview parsing', () => {
     expect(serviceNameFromUrl('https://www.figma.com/design/abc')).toBe('Figma');
     expect(serviceNameFromUrl('supabase.com/dashboard/project/x')).toBe('Supabase');
     expect(serviceNameFromUrl('https://example.com')).toBeNull();
+    expect(serviceTypeFromUrl('https://glisk.youtrack.cloud/agiles')).toBe('tracker');
+    expect(serviceTypeFromUrl('https://example.com')).toBeNull();
   });
 });
 
@@ -294,6 +535,17 @@ describe('secrets', () => {
 });
 
 describe('text helpers', () => {
+  it('reads the environment from a link name', () => {
+    expect(['Production', 'prod eu', 'staging', 'Preview', 'App Store', 'products'].map(linkEnvironment)).toEqual([
+      'production',
+      'production',
+      'staging',
+      'staging',
+      'other',
+      'other',
+    ]);
+  });
+
   it('scores fuzzy matches', () => {
     expect(fuzzyScore('gl', 'Glisk')).toBeGreaterThan(fuzzyScore('gl', 'Angle')!);
     expect(fuzzyScore('gsk', 'Glisk')).not.toBeNull();
@@ -303,6 +555,8 @@ describe('text helpers', () => {
   it('normalizes URLs and rejects unsafe schemes', () => {
     expect(normalizeUrl('glisk.app')).toBe('https://glisk.app');
     expect(normalizeUrl('http://x.y')).toBe('http://x.y');
+    expect(normalizeUrl('localhost:5173')).toBe('http://localhost:5173');
+    expect(normalizeUrl('localhost:alert(1)')).toBeNull();
     expect(normalizeUrl('javascript:alert(1)')).toBeNull();
     expect(normalizeUrl('just words')).toBeNull();
   });

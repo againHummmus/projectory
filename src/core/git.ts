@@ -91,10 +91,25 @@ export async function getLastCommitDate(dir: string): Promise<string | null> {
   return out?.trim() || null;
 }
 
+/** Commits of a local branch, or of the checked out one. Only reads the log, never checks anything out. */
+export async function getCommits(dir: string, count: number, branch?: string): Promise<GitCommit[]> {
+  const format = `--format=%h${FIELD}%s${FIELD}%cI${FIELD}%an${RECORD}`;
+  // The full ref name cannot be mistaken for an option or a path.
+  const ref = branch ? [`refs/heads/${branch}`] : [];
+  const out = await runGit(dir, ['log', `-${Math.max(1, Math.floor(count))}`, format, ...ref, '--']);
+  return out ? parseLog(out) : [];
+}
+
+async function getBranches(dir: string): Promise<string[]> {
+  const out = await runGit(dir, ['for-each-ref', '--sort=-committerdate', '--count=50', '--format=%(refname:lstrip=2)', 'refs/heads']);
+  return out ? out.split(/\r?\n/).filter(Boolean) : [];
+}
+
 export async function getGitInfo(dir: string, commitCount = 5): Promise<GitInfo | null> {
-  const [status, log, remote] = await Promise.all([
+  const [status, commits, branches, remote] = await Promise.all([
     getGitStatus(dir),
-    runGit(dir, ['log', `-${commitCount}`, `--format=%h${FIELD}%s${FIELD}%cI${FIELD}%an${RECORD}`]),
+    getCommits(dir, commitCount),
+    getBranches(dir),
     runGit(dir, ['remote', 'get-url', 'origin']),
   ]);
   if (!status) return null;
@@ -104,7 +119,8 @@ export async function getGitInfo(dir: string, commitCount = 5): Promise<GitInfo 
     changedFiles: status.changedPaths.length,
     changes: status.changes.slice(0, 200),
     ahead: status.ahead,
-    commits: log ? parseLog(log) : [],
+    commits,
+    branches,
     remoteUrl: remoteUrl && /:\/\/[^/]*:[^@/]*@/.test(remoteUrl) ? null : remoteUrl, // never expose embedded credentials
     webUrl: remoteToWebUrl(remoteUrl),
   };
