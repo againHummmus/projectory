@@ -72,7 +72,12 @@ Rules:
   hosting… are services (name, type, url, MCP id, environment, note).
 - **Git is only read.** The branch picker shows another branch's log, it never checks anything out.
 - **Stack tags:** color and logo depend only on the technology's name (`shared/technologies.ts`), never on the project
-  or the position. `FittedStack` shows every tag that fits; "+N" is only for the rest.
+  or the position. Project cards and rows show up to three tags in one line (`FittedStack`), the rest is an accent
+  "+N" with their names in a tooltip. The project screen shows all of them.
+- **Project icon:** only icons with enough real pixels for their place at the current display scale are shown (118 px
+  on the project screen, 52 px on cards; rows use the cards' limit so both views match), otherwise the next file is
+  tried and then the letter. Real means without enlargement: a 20 px drawing saved as 180×180 is 20 px
+  (`core/image.ts`).
 - **Logos:** programs use their own icon (`main/app-icon.ts`, `app.getFileIcon`) → Simple Icons → letter. Services use
   Simple Icons (by link, then by exact name) → site icon from the link preview → letter in a circle. Import only the
   icons listed in `brands.tsx`, and check an icon's title: slugs can belong to another brand ("sharp" is not C#).

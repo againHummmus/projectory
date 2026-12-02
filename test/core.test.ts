@@ -8,6 +8,7 @@ import { openDatabase } from '../src/core/db';
 import { createProjectFiles } from '../src/core/detectors';
 import { getCommits, getGitInfo, parseLog, parseStatus, remoteToWebUrl } from '../src/core/git';
 import { findProjectIcon } from '../src/core/icon';
+import { enlargedBy, icoSize } from '../src/core/image';
 import { copyLegacyData } from '../src/core/legacy';
 import { folderGroup } from '../src/core/paths';
 import { ProjectReader } from '../src/core/reader';
@@ -397,7 +398,59 @@ describe('local tools', () => {
   });
 });
 
+describe('real image size', () => {
+  /** Draws with `color(x, y)` (0–255, gray), enlarged `by` times, with a plain border of `margin` pixels. */
+  const draw = (size: number, color: (x: number, y: number) => number, by = 1, margin = 0) => {
+    const full = size * by + margin * 2;
+    const pixels = new Uint8Array(full * full * 4).fill(255);
+    for (let y = 0; y < size * by; y++) {
+      for (let x = 0; x < size * by; x++) {
+        const at = ((y + margin) * full + x + margin) * 4;
+        pixels.fill(color(Math.floor(x / by), Math.floor(y / by)), at, at + 3);
+      }
+    }
+    return enlargedBy(pixels, full, full);
+  };
+  const noise = (x: number, y: number) => (x * 31 + y * 17 + x * y * 7) % 251;
+  const circle = (x: number, y: number) => Math.max(0, Math.min(255, (Math.hypot(x - 32, y - 32) - 28) * 128));
+
+  it('sees through pixels that were enlarged, also with a margin', () => {
+    expect(draw(20, noise, 8)).toBe(8);
+    expect(draw(20, noise, 8, 10)).toBe(8);
+    expect(draw(40, noise, 2)).toBe(2);
+  });
+  it('leaves normal images alone', () => {
+    expect(draw(64, noise)).toBe(1);
+    expect(draw(64, circle)).toBe(1); // smooth edges
+    expect(draw(64, () => 7)).toBe(1); // one color
+    expect(draw(4, (x, y) => ((x + y) % 2) * 255, 32)).toBe(1); // big squares are a logo, not pixels
+  });
+  it('reads the largest picture of an .ico', () => {
+    const entry = (w: number) => [w, w, ...Array<number>(14).fill(0)];
+    expect(icoSize(Uint8Array.from([0, 0, 1, 0, 2, 0, ...entry(16), ...entry(48)]))).toBe(48);
+    expect(icoSize(Uint8Array.from([0, 0, 1, 0, 1, 0, ...entry(0)]))).toBe(256);
+    expect(icoSize(Uint8Array.from([0, 0, 1, 0, 9, 0]))).toBe(0);
+    expect(icoSize(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0]))).toBe(0);
+    expect(icoSize(new Uint8Array())).toBe(0);
+  });
+});
+
 describe('project icons', () => {
+  it('moves on to the next icon when one does not suit', () => {
+    const dir = tempDir();
+    fs.mkdirSync(path.join(dir, 'web', 'public'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'public'));
+    for (const f of ['public/icon.png', 'public/favicon.ico', 'web/public/logo.png']) fs.writeFileSync(path.join(dir, f), 'x');
+    const find = (...rejected: string[]) => {
+      const file = findProjectIcon(createProjectFiles(dir), (f) => !rejected.includes(path.basename(f)));
+      return file && path.basename(file);
+    };
+    expect(find()).toBe('icon.png');
+    expect(find('icon.png')).toBe('favicon.ico');
+    expect(find('icon.png', 'favicon.ico')).toBe('logo.png');
+    expect(find('icon.png', 'favicon.ico', 'logo.png')).toBeNull();
+  });
+
   it('prefers the icon declared by Expo and stays inside the project folder', () => {
     const parent = tempDir();
     const dir = path.join(parent, 'app');

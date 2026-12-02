@@ -8,6 +8,7 @@ import { createProjectFiles, detectStack } from '../core/detectors';
 import { getCommits } from '../core/git';
 import { findProjectIcon, ICON_MIME } from '../core/icon';
 import { readIdentity } from '../core/identity';
+import { enlargedBy, icoSize } from '../core/image';
 import { defaultDataDir, pathKey } from '../core/paths';
 import { ProjectReader, type StackProvider } from '../core/reader';
 import { scanForProjects } from '../core/scanner';
@@ -26,17 +27,27 @@ const STACK_TTL_MS = 30_000;
 /** Largest place an icon is shown at is 160 px; twice that for high-DPI screens. */
 const ICON_SIZE = 320;
 
-function readIcon(dir: string): string | null {
-  const file = findProjectIcon(createProjectFiles(dir));
+/** Longer side in pixels that carry detail: a 20 px drawing saved as 180×180 is still 20 px. */
+function realSize(file: string): number {
+  if (path.extname(file).toLowerCase() === '.svg') return Infinity;
+  const data = fs.readFileSync(file);
+  // By content: some favicon.ico files are really PNGs.
+  const image = nativeImage.createFromBuffer(data);
+  if (image.isEmpty()) return icoSize(data);
+  const { width, height } = image.getSize();
+  return Math.max(width, height) / enlargedBy(image.toBitmap(), width, height);
+}
+
+function readIcon(dir: string, minSize: number): string | null {
+  const file = findProjectIcon(createProjectFiles(dir), (f) => realSize(f) >= minSize);
   if (!file) return null;
   const ext = path.extname(file).toLowerCase();
   const data = fs.readFileSync(file);
   if (ext === '.png' || ext === '.jpg' || ext === '.jpeg') {
     const image = nativeImage.createFromBuffer(data);
     const { width, height } = image.getSize();
-    if (Math.max(width, height) > ICON_SIZE) {
-      return image.resize(width >= height ? { width: ICON_SIZE } : { height: ICON_SIZE }).toDataURL();
-    }
+    const size = Math.max(ICON_SIZE, minSize);
+    if (Math.max(width, height) > size) return image.resize(width >= height ? { width: size } : { height: size }).toDataURL();
   }
   return `data:${ICON_MIME[ext]};base64,${data.toString('base64')}`;
 }
@@ -289,10 +300,10 @@ export function createApi(ctx: MainContext): Api {
       changed();
     },
 
-    async getProjectIcon(id) {
+    async getProjectIcon(id, minSize) {
       const dir = store.getProject(id)?.path;
       try {
-        return dir ? readIcon(dir) : null;
+        return dir ? readIcon(dir, minSize) : null;
       } catch {
         return null; // an unreadable icon is the same as no icon
       }

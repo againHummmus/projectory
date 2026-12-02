@@ -50,26 +50,38 @@ export const ICON_MIME: Record<string, string> = {
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
-/** Returns the absolute path of the icon, or null. Never leaves the project folder, even through a symlink. */
-export function findProjectIcon(files: ProjectFiles): string | null {
-  const expo = files.json<{ expo?: { icon?: unknown }; icon?: unknown }>('app.json');
-  const declared = expo?.expo?.icon ?? expo?.icon;
-  const candidates = typeof declared === 'string' ? [declared, ...CANDIDATES] : CANDIDATES;
+/**
+ * Absolute path of the first icon that suits, or null. Never leaves the project folder, even through a symlink.
+ * `suits` lets the caller reject an icon (too small, for example) and get the next one.
+ */
+export function findProjectIcon(files: ProjectFiles, suits: (file: string) => boolean = () => true): string | null {
   let root: string;
   try {
     root = fs.realpathSync(files.dir);
   } catch {
     return null;
   }
-  for (const rel of candidates) {
-    if (!(path.extname(rel).toLowerCase() in ICON_MIME)) continue;
-    try {
-      const file = fs.realpathSync(path.join(root, rel));
-      const stat = fs.statSync(file);
-      if (file.startsWith(root + path.sep) && stat.isFile() && stat.size > 0 && stat.size <= MAX_BYTES) return file;
-    } catch {
-      /* not there, try the next one */
-    }
+  // The project folder first, then its parts ("web", "apps/site").
+  for (const place of [files, ...files.parts()]) {
+    for (const icon of iconsIn(place, root)) if (suits(icon)) return icon;
   }
   return null;
+}
+
+function* iconsIn(files: ProjectFiles, root: string): Generator<string> {
+  const expo = files.json<{ expo?: { icon?: unknown }; icon?: unknown }>('app.json');
+  const declared = expo?.expo?.icon ?? expo?.icon;
+  const candidates = typeof declared === 'string' ? [declared, ...CANDIDATES] : CANDIDATES;
+  for (const rel of candidates) {
+    if (!(path.extname(rel).toLowerCase() in ICON_MIME)) continue;
+    let file: string;
+    try {
+      file = fs.realpathSync(path.join(files.dir, rel));
+      const stat = fs.statSync(file);
+      if (!file.startsWith(root + path.sep) || !stat.isFile() || !stat.size || stat.size > MAX_BYTES) continue;
+    } catch {
+      continue; // not there
+    }
+    yield file;
+  }
 }

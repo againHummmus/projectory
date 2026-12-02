@@ -55,8 +55,8 @@ export interface Api {
   /** Opens a folder picker and attaches the folder to the project. */
   relinkProject(id: string): Promise<boolean>;
   unlinkProject(id: string): Promise<void>;
-  /** The project's own icon as a data URL, or null. */
-  getProjectIcon(id: string): Promise<string | null>;
+  /** The project's first icon of at least `minSize` real pixels as a data URL, or null. */
+  getProjectIcon(id: string, minSize: number): Promise<string | null>;
   /** Commits of one local branch. */
   getCommits(id: string, branch: string, count: number): Promise<GitCommit[]>;
 

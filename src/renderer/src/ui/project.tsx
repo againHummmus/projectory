@@ -53,6 +53,12 @@ function useImage(key: string | null, load: () => Promise<string | null>): strin
 
 // ---------- Project icon ----------
 
+/**
+ * Room for the picture in px: the size of .project-icon--* minus the padding and border. Rows only have 36,
+ * but use the same limit as cards, so a project looks the same in both views.
+ */
+const ICON_ROOM = { sm: 52, md: 52, lg: 118 };
+
 /** The icon found in the project folder on a white plate, or the first letter of the name. */
 export function ProjectIcon({
   project: p,
@@ -61,7 +67,9 @@ export function ProjectIcon({
   project: Pick<ProjectSummary, 'id' | 'path' | 'folderState' | 'name'>;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const icon = useImage(p.folderState === 'ok' ? `project:${p.id}:${p.path}` : null, () => api.getProjectIcon(p.id));
+  // A smaller picture would have to be enlarged.
+  const minSize = Math.ceil(ICON_ROOM[size] * window.devicePixelRatio);
+  const icon = useImage(p.folderState === 'ok' ? `project:${p.id}:${p.path}:${minSize}` : null, () => api.getProjectIcon(p.id, minSize));
   const [broken, setBroken] = useState<string | null>(null);
   const letter = [...p.name.trim()][0]?.toUpperCase() ?? '?';
   if (icon && icon !== broken) {
