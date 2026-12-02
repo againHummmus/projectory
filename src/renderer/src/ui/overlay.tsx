@@ -116,12 +116,14 @@ export function Menu({
   onOpen?: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
+  // Nothing is highlighted (-1) until the mouse or the arrows pick an item, except the current value.
+  const [active, setActive] = useState(-1);
+  const current = items.findIndex((i) => i.selected);
   const { anchor, panel: menu, pos } = useFloating(open, () => setOpen(false), align, placement, items);
 
   useLayoutEffect(() => {
     if (!open) return;
-    setActive(Math.max(0, items.findIndex((i) => i.selected)));
+    setActive(current);
     menu.current?.focus({ preventScroll: true });
     // Only when it opens: items are often a new array on every render of the parent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,11 +151,14 @@ export function Menu({
             className={`menu menu--${pos.placement} ${className}`}
             role="menu"
             tabIndex={-1}
+            onMouseLeave={() => setActive(current)}
             style={{ top: pos.top, left: pos.left, '--tail': `${pos.tail}px` } as React.CSSProperties}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') setActive((a) => (a + 1) % items.length);
-              else if (e.key === 'ArrowUp') setActive((a) => (a - 1 + items.length) % items.length);
-              else if (e.key === 'Enter' || e.key === ' ') choose(active);
+              else if (e.key === 'ArrowUp') setActive((a) => (a <= 0 ? items.length : a) - 1);
+              else if (e.key === 'Enter' || e.key === ' ') {
+                if (active >= 0) choose(active);
+              }
               else if (e.key === 'Escape' || e.key === 'Tab') {
                 setOpen(false);
                 anchor.current?.focus();

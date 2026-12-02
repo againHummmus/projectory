@@ -167,7 +167,7 @@ export function OpenInButton({ project: p, variant }: { project: ProjectSummary;
 
   const load = async () => {
     try {
-      const [targets, settings] = await Promise.all([api.getOpenTargets(p.id), api.getSettings()]);
+      const targets = await api.getOpenTargets(p.id);
       setItems(
         targets.map((t) => ({
           label: t.label,
@@ -176,7 +176,6 @@ export function OpenInButton({ project: p, variant }: { project: ProjectSummary;
               <Logo name={t.label} program={t.icon ?? null} brand={findBrand(t.label)} size={18} />
             </span>
           ),
-          selected: t.id === settings.editor,
           onSelect: () =>
             void api.openProject(p.id, t.id).then(
               (res) => !res.ok && show(res.error, 'danger'),
