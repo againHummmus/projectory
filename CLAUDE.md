@@ -95,6 +95,9 @@ Rules:
   scrollbar gutter, so the page never changes width.
 - The dotted background is `fixed`; the sticky list bar repeats it, so the dots line up. The project bar is `--surface`. Hover effects follow the Figma
   variants: do not add motion that is not there.
+- **Motion is smooth:** hover, focus and selection use `var(--dissolve)` (100 ms). Buttons, selects and options get it
+  in `base.css`; a rule with its own `transition` must include it, anything else that changes must add it. No
+  overshoot. Menus, popovers, dialogs and toasts fade out when closed (`fadeOut` in `ui/overlay.tsx`).
 - UI uses only CSS variables from `tokens.css`; colors by meaning (status, type, environment) go through the
   `.tone--*` classes. Every screen state is designed (loading, empty, nothing found, missing folder, missing tool,
   no git, no folder, MCP not connected).

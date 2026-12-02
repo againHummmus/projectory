@@ -37,6 +37,11 @@ button {
   padding: 0;
   text-align: inherit;
 }
+button,
+select,
+[role='option'] {
+  transition: var(--dissolve);
+}
 
 button,
 select,
@@ -128,7 +133,16 @@ pre {
   }
 }
 
-/* View transitions: list <-> card. The project title morphs between screens. */
+/* A closed menu, dialog or toast while it fades out (see useFadeOut): its opening must not play again. */
+.leaving,
+.leaving * {
+  animation: none !important;
+}
+.leaving {
+  pointer-events: none;
+}
+
+/* View transitions: list <-> card. The whole screen dissolves; nothing flies between screens. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: var(--dur);

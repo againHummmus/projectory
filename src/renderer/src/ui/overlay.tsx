@@ -1,5 +1,58 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
+
+// ---------- Fading out ----------
+
+const FADE_MS = 100; // --dur-fast
+
+/**
+ * A ref for things that float above the page. React removes them at once, whichever component closes them, so the
+ * removed element itself goes back on the page for a moment, can't be used, and fades out.
+ */
+function fadeOut(el: HTMLElement | null) {
+  if (!el) return;
+  // Runs right before React removes the element, while it still has a place and a scroll position.
+  return () => {
+    const { left, top, width } = el.getBoundingClientRect();
+    const fixed = getComputedStyle(el).position === 'fixed';
+    const scrolled = [el, ...el.querySelectorAll('*')].filter((e) => e.scrollTop > 0).map((e) => [e, e.scrollTop] as const);
+    queueMicrotask(() => {
+      if (el.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches) return; // StrictMode only pretends
+      if (!fixed) Object.assign(el.style, { position: 'fixed', left: `${left}px`, top: `${top}px`, width: `${width}px`, zIndex: '60' });
+      el.classList.add('leaving');
+      el.inert = true;
+      document.body.append(el);
+      for (const [e, scrollTop] of scrolled) e.scrollTop = scrollTop;
+      el.animate({ opacity: [1, 0] }, { duration: FADE_MS, easing: 'ease-out', fill: 'forwards' });
+      setTimeout(() => el.remove(), FADE_MS); // animations never finish while the window is hidden
+    });
+  };
+}
+
+/** The same, for an element that also needs a ref of its own. */
+function useFadeOut(ref: RefObject<HTMLDivElement | null>) {
+  return useCallback(
+    (el: HTMLDivElement | null) => {
+      ref.current = el;
+      const leave = fadeOut(el);
+      return () => {
+        ref.current = null;
+        leave?.();
+      };
+    },
+    [ref],
+  );
+}
 
 // ---------- Toasts ----------
 
@@ -25,7 +78,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {createPortal(
         <div className="toasts" aria-live="polite">
           {toasts.map((t) => (
-            <div key={t.id} className={`toast toast--${t.tone}`}>
+            <div key={t.id} ref={fadeOut} className={`toast toast--${t.tone}`}>
               {t.text}
             </div>
           ))}
@@ -60,6 +113,7 @@ const EDGE = 8;
 function useFloating(open: boolean, close: () => void, align: Align, preferred: Placement, content: unknown) {
   const anchor = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const panelRef = useFadeOut(panel);
   const [pos, setPos] = useState({ top: 0, left: 0, placement: preferred, tail: 0 });
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -95,7 +149,7 @@ function useFloating(open: boolean, close: () => void, align: Align, preferred: 
     };
   }, [open]);
 
-  return { anchor, panel, pos };
+  return { anchor, panel, panelRef, pos };
 }
 
 /** Simple anchored menu with keyboard navigation. */
@@ -119,7 +173,7 @@ export function Menu({
   // Nothing is highlighted (-1) until the mouse or the arrows pick an item, except the current value.
   const [active, setActive] = useState(-1);
   const current = items.findIndex((i) => i.selected);
-  const { anchor, panel: menu, pos } = useFloating(open, () => setOpen(false), align, placement, items);
+  const { anchor, panel: menu, panelRef, pos } = useFloating(open, () => setOpen(false), align, placement, items);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -147,7 +201,7 @@ export function Menu({
       {open &&
         createPortal(
           <div
-            ref={menu}
+            ref={panelRef}
             className={`menu menu--${pos.placement} ${className}`}
             role="menu"
             tabIndex={-1}
@@ -205,7 +259,7 @@ export function Popover({
   label: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { anchor, panel, pos } = useFloating(open, () => setOpen(false), align, 'bottom', null);
+  const { anchor, panel, panelRef, pos } = useFloating(open, () => setOpen(false), align, 'bottom', null);
 
   useEffect(() => {
     if (!open) return;
@@ -226,7 +280,7 @@ export function Popover({
       {open &&
         createPortal(
           <div
-            ref={panel}
+            ref={panelRef}
             className={`popover ${className}`}
             role="dialog"
             aria-label={label}
@@ -287,7 +341,7 @@ export function Dialog({
 
   if (!open) return null;
   return createPortal(
-    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={fadeOut} className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={panel} className={`dialog ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
         {children}
       </div>
