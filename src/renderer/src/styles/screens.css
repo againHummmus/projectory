@@ -103,9 +103,12 @@
 /* The dots stay still while the page scrolls. Sticky bars repeat them: "fixed" makes every copy line up. */
 .content,
 .onboarding,
-.list-head::before,
-.project-bar::before {
+.list-head::before {
   background: radial-gradient(circle, var(--canvas-dot) 0.75px, transparent 1px) 0 0 / 18px 18px fixed var(--canvas);
+}
+.content,
+.onboarding {
+  scrollbar-gutter: stable; /* the page keeps its width when the scrollbar appears */
 }
 .content {
   display: flex;
@@ -151,8 +154,7 @@
 }
 /* Covers the projects that scroll under the bar and fades out below it. Wider than the page for their shadows. */
 .list-head::before,
-.project-bar::before,
-.project-bar::after {
+.project-bar::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -473,7 +475,7 @@
 }
 .folder__icon {
   position: absolute;
-  top: 44px;
+  top: 52px;
   right: 16px;
   transform: rotate(6.6deg);
   transition: transform 150ms ease-out;

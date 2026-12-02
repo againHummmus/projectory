@@ -41,17 +41,8 @@
   align-items: center;
   gap: var(--s-2);
 }
-/* ::before is the dotted canvas, ::after is the header color. Only one shows: the dots would come through the fade. */
-.project-bar::before,
-.project-bar::after {
-  transition: opacity var(--dur);
-}
-.project-bar::after {
+.project-bar::before {
   background: var(--surface);
-}
-.project-bar:not(.project-bar--canvas)::before,
-.project-bar--canvas::after {
-  opacity: 0;
 }
 .status-select {
   display: inline-flex;

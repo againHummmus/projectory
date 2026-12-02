@@ -18,7 +18,7 @@ import {
   Unlink,
   type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { hasMainStack } from '../../../shared/technologies';
 import { linkEnvironment, normalizeUrl, prettyUrl } from '../../../shared/text';
 import {
@@ -51,7 +51,6 @@ type Confirm = (title: string, text: string, action?: string) => Promise<boolean
 
 export function ProjectCard({ id, onBack, onOpenEditor }: { id: string; onBack: () => void; onOpenEditor: (id: string) => void }) {
   const [detail, setDetail] = useState<ProjectDetail | null | undefined>(undefined);
-  const [hero, setHero] = useState<HTMLElement | null>(null);
   const { show } = useToast();
   const { confirm, element: confirmElement } = useConfirm();
 
@@ -106,8 +105,8 @@ export function ProjectCard({ id, onBack, onOpenEditor }: { id: string; onBack: 
   return (
     <div className="project">
       {confirmElement}
-      <TopBar project={p} hero={hero} run={run} confirm={confirm} onBack={onBack} onRelink={relink} />
-      <Hero project={p} run={run} confirm={confirm} ref={setHero} />
+      <TopBar project={p} run={run} confirm={confirm} onBack={onBack} onRelink={relink} />
+      <Hero project={p} run={run} confirm={confirm} />
       <WaveDivider />
       <div className="project__sections">
         {p.folderState === 'missing' && (
@@ -133,38 +132,24 @@ export function ProjectCard({ id, onBack, onOpenEditor }: { id: string; onBack: 
 
 // ---------- Header ----------
 
-const TITLEBAR_HEIGHT = 48;
-
-/** Stays on top while the page scrolls. Takes the color of what is under it: the header first, the canvas after. */
+/** Stays on top while the page scrolls. */
 function TopBar({
   project: p,
-  hero,
   run,
   confirm,
   onBack,
   onRelink,
 }: {
   project: ProjectDetail;
-  hero: HTMLElement | null;
   run: Runner;
   confirm: Confirm;
   onBack: () => void;
   onRelink: () => void;
 }) {
-  const bar = useRef<HTMLDivElement>(null);
-  const [pastHero, setPastHero] = useState(false);
   const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(p.id, patch));
 
-  useEffect(() => {
-    if (!hero || !bar.current) return;
-    const covered = TITLEBAR_HEIGHT + bar.current.offsetHeight;
-    const observer = new IntersectionObserver(([entry]) => setPastHero(!entry.isIntersecting), { rootMargin: `-${covered}px 0px 0px` });
-    observer.observe(hero);
-    return () => observer.disconnect();
-  }, [hero]);
-
   return (
-    <div className={`project-bar ${pastHero ? 'project-bar--canvas' : ''}`} ref={bar}>
+    <div className="project-bar">
       <div className="project-bar__inner">
         <BackLink onClick={onBack} />
         <div className="project-bar__actions">
@@ -229,19 +214,17 @@ function Hero({
   project: p,
   run,
   confirm,
-  ref,
 }: {
   project: ProjectDetail;
   run: Runner;
   confirm: Confirm;
-  ref: Ref<HTMLElement>;
 }) {
   const [editingStack, setEditingStack] = useState(false);
   const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(p.id, patch));
   const manual = p.stack[0]?.id === 'manual';
 
   return (
-    <header className="hero" ref={ref}>
+    <header className="hero">
       <div className="hero__inner">
         <div className="hero__main">
           <ProjectIcon project={p} size="lg" />
