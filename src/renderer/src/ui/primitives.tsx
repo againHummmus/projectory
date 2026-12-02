@@ -295,7 +295,6 @@ export function InlineText({
   className = '',
   multiline,
   ariaLabel,
-  viewTransitionName,
 }: {
   value: string;
   fallback?: string;
@@ -304,7 +303,6 @@ export function InlineText({
   className?: string;
   multiline?: boolean;
   ariaLabel: string;
-  viewTransitionName?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -333,7 +331,6 @@ export function InlineText({
         className={`inline-text ${className} ${shown ? '' : 'inline-text--empty'}`}
         onClick={() => setEditing(true)}
         aria-label={`${ariaLabel}: edit`}
-        style={viewTransitionName ? { viewTransitionName } : undefined}
       >
         {shown || placeholder}
       </button>

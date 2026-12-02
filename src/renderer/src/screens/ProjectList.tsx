@@ -543,9 +543,8 @@ const itemProps = ({ project, current, keyboard, onHover, onOpen }: ItemProps, c
   onClick: onOpen,
 });
 
-const titleProps = ({ project, current }: ItemProps) => ({
+const titleProps = ({ project }: ItemProps) => ({
   title: project.description || project.name,
-  style: { viewTransitionName: current ? 'project-title' : undefined },
 });
 
 /** undefined (not an empty element) when there is nothing to show: FittedStack measures what it gets. */

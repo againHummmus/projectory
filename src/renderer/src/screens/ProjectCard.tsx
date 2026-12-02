@@ -262,7 +262,6 @@ function Hero({
                 placeholder="Name"
                 ariaLabel="Name"
                 onSave={(v) => void update({ name: v || null })}
-                viewTransitionName="project-title"
               />
               {p.folderState === 'ok' && (
                 <IconButton label={`Show folder: ${p.path}`} onClick={() => void api.revealFolder(p.id)}>

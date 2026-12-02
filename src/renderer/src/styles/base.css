@@ -154,10 +154,6 @@ pre {
 ::view-transition-new(root) {
   animation-name: vt-in;
 }
-::view-transition-group(project-title) {
-  animation-duration: var(--dur-slow);
-  animation-timing-function: var(--ease-out);
-}
 @keyframes vt-out {
   to {
     opacity: 0;
