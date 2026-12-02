@@ -156,7 +156,7 @@ export async function openInApp(app: OpenAppId, dir: string, settings: Settings)
 
   if (app === 'custom') {
     const tpl = settings.customEditorCommand.trim();
-    if (!tpl) return { ok: false, error: 'No editor command set. Add one in Settings.' };
+    if (!tpl) return { ok: false, error: 'No editor command set. Pick another editor in “Open in…”.' };
     const cmd = tpl.includes('{path}') ? tpl.split('{path}').join(quote(dir)) : `${tpl} ${quote(dir)}`;
     return (await runDetached(cmd)) ? { ok: true } : { ok: false, error: `The command failed to start: ${tpl}` };
   }
@@ -172,7 +172,7 @@ export async function openInApp(app: OpenAppId, dir: string, settings: Settings)
   } catch {
     return {
       ok: false,
-      error: `Could not open ${EDITOR_LABELS[app]}. Make sure it is installed, or pick another editor in Settings.`,
+      error: `Could not open ${EDITOR_LABELS[app]}. Make sure it is installed, or pick another editor in “Open in…”.`,
     };
   }
 }

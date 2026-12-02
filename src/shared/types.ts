@@ -271,8 +271,9 @@ export interface OpenTarget {
 export type ThemeSetting = 'system' | 'light' | 'dark';
 
 export interface Settings {
+  /** Default editor (Ctrl+O): the one picked last in "Open in…". Not shown in Settings. */
   editor: EditorId;
-  /** Used when editor === 'custom'. {path} is replaced with the project folder. */
+  /** Saved by older versions, can no longer be edited. Used when editor === 'custom'. {path} is replaced with the project folder. */
   customEditorCommand: string;
   theme: ThemeSetting;
   /** null: not asked yet. */

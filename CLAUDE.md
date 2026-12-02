@@ -9,7 +9,7 @@ editor, people, domains…) unless the user explicitly asks — every new featur
 of use. The Figma activity feed also shows tasks and deploys: left out on purpose, they need third-party APIs and tokens.
 
 **Design:** Figma page "Redesign" (light + dark). Tokens come from its variables (Scale, theme-light, theme-dark).
-Kept on purpose although the mockups do not have them: grouping by folder/status, MCP ID, code editor and link previews
+Kept on purpose although the mockups do not have them: grouping by folder/status, MCP ID, link previews
 in Settings, the "…" menu and the uncommitted files list on the project screen.
 
 ## Commands
@@ -90,7 +90,10 @@ Rules:
   `main/mcp-connect.ts`, `main/editor.ts`, `main/index.ts` (window chrome).
 - Renderer talks to main only through `window.bridge.api` (typed by `Api`). Adding a method: add to `Api`,
   `API_METHODS`, and `createApi` in main.
-- The dotted background is `fixed`; sticky bars repeat it, so the dots line up. Hover effects follow the Figma
+- **Default editor** (Ctrl+O, the detected editor tool) = the editor picked last in "Open in…". It is not in Settings.
+- Dialogs are centered over a 10% black backdrop (`--overlay`) in both themes. Scroll containers keep a stable
+  scrollbar gutter, so the page never changes width.
+- The dotted background is `fixed`; the sticky list bar repeats it, so the dots line up. The project bar is `--surface`. Hover effects follow the Figma
   variants: do not add motion that is not there.
 - UI uses only CSS variables from `tokens.css`; colors by meaning (status, type, environment) go through the
   `.tone--*` classes. Every screen state is designed (loading, empty, nothing found, missing folder, missing tool,

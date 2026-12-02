@@ -1,7 +1,7 @@
 import { Folder, FolderOpen, FolderPlus, Monitor, Moon, RefreshCw, Sun, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { EDITOR_LABELS, type AppInfo, type EditorId, type Root, type Settings as SettingsT, type ThemeSetting } from '../../../shared/types';
-import { api, errorMessage, modKey } from '../lib/bridge';
+import { type AppInfo, type Root, type Settings as SettingsT, type ThemeSetting } from '../../../shared/types';
+import { api, errorMessage } from '../lib/bridge';
 import { plural } from '../lib/format';
 import { useShortcuts } from '../lib/hooks';
 import { useToast } from '../ui/overlay';
@@ -20,7 +20,6 @@ export function Settings({
   const [roots, setRoots] = useState<Root[]>([]);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [command, setCommand] = useState(settings.customEditorCommand);
   const { show } = useToast();
 
   useEffect(() => {
@@ -73,27 +72,6 @@ export function Settings({
             Rescan
           </Button>
         </div>
-      </Group>
-
-      <Group title="Code editor" text={`The default editor: ${modKey}+O opens a project in it.`}>
-        <Segmented<EditorId>
-          label="Editor"
-          value={settings.editor}
-          options={(Object.keys(EDITOR_LABELS) as EditorId[]).map((id) => ({ value: id, label: EDITOR_LABELS[id] }))}
-          onChange={(editor) => onChange({ editor })}
-        />
-        {settings.editor === 'custom' && (
-          <label className="field">
-            <span className="field__label">Command; {'{path}'} is replaced with the project folder</span>
-            <input
-              className="input mono"
-              value={command}
-              placeholder="zed {path}"
-              onChange={(e) => setCommand(e.target.value)}
-              onBlur={() => command !== settings.customEditorCommand && onChange({ customEditorCommand: command })}
-            />
-          </label>
-        )}
       </Group>
 
       <Group title="Claude" text="Local, read-only MCP server. Three tools: project list, project card, and search.">

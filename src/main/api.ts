@@ -410,7 +410,14 @@ export function createApi(ctx: MainContext): Api {
       const folder = requireFolder(id);
       if ('error' in folder) return folder.error;
       const settings = store.getSettings();
-      return app ? openInApp(app, folder.dir, settings) : openInEditor(folder.dir, settings);
+      if (!app) return openInEditor(folder.dir, settings);
+      const res = await openInApp(app, folder.dir, settings);
+      // The editor picked last is the default one. Unity opens only its own projects, so it cannot be.
+      if (res.ok && app !== 'unity' && app !== settings.editor) {
+        store.updateSettings({ editor: app });
+        changed();
+      }
+      return res;
     },
     async revealFolder(id) {
       const p = requireProject(id);
