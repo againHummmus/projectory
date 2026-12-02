@@ -20,6 +20,7 @@ import {
   type ProjectLink,
   type ProjectRecord,
   type ProjectSummary,
+  type DetectedTool,
   type ProjectTool,
   type Service,
   type StackInfo,
@@ -173,10 +174,23 @@ export class ProjectReader {
     return record ? this.mergedTools(record, this.loadItems(id)(id).tools) : [];
   }
 
+  /** Detected tools the user deleted that are still found on disk, so they can be added back. */
+  getDeletedTools(id: string): DetectedTool[] {
+    const record = this.store.getProject(id);
+    return record ? this.detectedTools(record).filter((t) => record.deletedTools.includes(t.key)) : [];
+  }
+
   private mergedTools(record: ProjectRecord, stored: Tool[]): ProjectTool[] {
-    const detected =
-      record.path && folderState(record) === 'ok' ? detectTools(createProjectFiles(record.path), this.store.getSettings()) : [];
-    return mergeTools(detected, stored);
+    return mergeTools(
+      this.detectedTools(record).filter((t) => !record.deletedTools.includes(t.key)),
+      stored,
+    );
+  }
+
+  private detectedTools(record: ProjectRecord): DetectedTool[] {
+    return record.path && folderState(record) === 'ok'
+      ? detectTools(createProjectFiles(record.path), this.store.getSettings())
+      : [];
   }
 
   /** Finds a project by id, exact name, or fuzzy name. Returns candidates when ambiguous. */

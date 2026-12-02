@@ -23,6 +23,7 @@ import type {
   Service,
   ServiceInput,
   Settings,
+  DetectedTool,
   ToolInput,
 } from './types';
 
@@ -68,7 +69,13 @@ export interface Api {
   // Local tools. `toolId` is ProjectTool.id, so it can be a detected tool; saving one stores the user's copy.
   addTool(projectId: string, input: ToolInput): Promise<void>;
   saveTool(projectId: string, toolId: string, input: ToolInput): Promise<void>;
+  /** Deletes what is stored: a tool typed by hand, or the user's changes to a detected one. */
   deleteTool(id: string): Promise<void>;
+  /** Detected tools are found again on every read, so deleting one hides it until it is restored. */
+  deleteDetectedTool(projectId: string, key: string): Promise<void>;
+  restoreDetectedTool(projectId: string, key: string): Promise<void>;
+  /** Deleted detected tools that can be restored. */
+  getDeletedTools(projectId: string): Promise<DetectedTool[]>;
   openTool(projectId: string, toolId: string): Promise<ActionResult>;
   /** The program's own icon as a data URL; null when the program is unknown. */
   getToolIcon(projectId: string, toolId: string): Promise<string | null>;
@@ -139,6 +146,9 @@ export const API_METHODS = [
   'addTool',
   'saveTool',
   'deleteTool',
+  'deleteDetectedTool',
+  'restoreDetectedTool',
+  'getDeletedTools',
   'openTool',
   'getToolIcon',
   'pickFolder',

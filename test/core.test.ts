@@ -293,7 +293,7 @@ describe('migration v4', () => {
     const store = new Store(openDatabase(file));
     const p = store.createProject({ name: 'x' });
     store.addNote(p.id, noteBody('Old note'));
-    store.db.exec('ALTER TABLE notes DROP COLUMN visible; PRAGMA user_version = 3');
+    store.db.exec('ALTER TABLE notes DROP COLUMN visible; ALTER TABLE projects DROP COLUMN deleted_tools; PRAGMA user_version = 3');
     store.close();
     const upgraded = new Store(openDatabase(file));
     expect(upgraded.listNotes(p.id).map((n) => [noteTitle(n.body), n.visible])).toEqual([['Old note', true]]);
@@ -395,6 +395,55 @@ describe('local tools', () => {
       ['detected:unity', 'Unity', false, false],
       ['t2', 'API', true, false],
     ]);
+  });
+});
+
+describe('deleting tools', () => {
+  it('hides a detected tool from the window and Claude until it is restored', async () => {
+    const store = new Store(openDatabase(':memory:'));
+    const p = store.createProject({ path: path.join(FIXTURES, 'unity-game') });
+    const other = store.createProject({ path: path.join(FIXTURES, 'flutter-app') });
+    const user = new ProjectReader(store);
+    const claude = new ProjectReader(store, undefined, 'claude');
+    const names = (reader: ProjectReader, id = p.id) => reader.getTools(id).map((t) => t.name);
+    expect(names(user)).toEqual(['VS Code', 'Unity']);
+
+    // The user's edit of the tool goes away too, so nothing of it is left to find.
+    store.addTool(p.id, tool({ name: 'My editor', type: 'editor', target: '/x', note: 'secretnote' }), 'editor');
+    store.addTool(p.id, tool({ name: 'API', type: 'server', target: 'localhost:8000' }));
+    store.deleteDetectedTool(p.id, 'editor');
+    store.deleteDetectedTool(p.id, 'editor');
+    expect(store.getProject(p.id)!.deletedTools).toEqual(['editor']);
+    for (const reader of [user, claude]) {
+      expect(names(reader)).toEqual(['Unity', 'API']);
+      expect((await reader.getDetail(p.id))!.tools.map((t) => t.name)).toEqual(['Unity', 'API']);
+      expect(reader.listSummaries().find((s) => s.id === p.id)!.keywords).not.toContain('secretnote');
+    }
+    expect(names(user, other.id)).toEqual(['VS Code']); // other projects keep theirs
+    expect(user.getDeletedTools(p.id).map((t) => t.key)).toEqual(['editor']);
+    expect(user.getDeletedTools(other.id)).toEqual([]);
+
+    store.restoreDetectedTool(p.id, 'editor');
+    expect(names(user)).toEqual(['VS Code', 'Unity', 'API']);
+    expect(user.getDeletedTools(p.id)).toEqual([]);
+  });
+
+  it('upgrades a v4 database and keeps its tools', () => {
+    const file = path.join(tempDir(), 'projects.db');
+    const old = new Store(openDatabase(file));
+    const p = old.createProject({ name: 'Old' });
+    old.addTool(p.id, tool({ name: 'API', type: 'server', target: 'localhost:8000' }));
+    old.db.exec('ALTER TABLE projects DROP COLUMN deleted_tools; PRAGMA user_version = 4');
+    old.close();
+    // MCP never migrates, so it has to read the old database as it is.
+    const readOnly = new Store(openDatabase(file, { readOnly: true }));
+    expect(readOnly.getProject(p.id)!.deletedTools).toEqual([]);
+    readOnly.close();
+    const store = new Store(openDatabase(file));
+    store.deleteDetectedTool(p.id, 'unity');
+    expect(store.getProject(p.id)!.deletedTools).toEqual(['unity']);
+    expect(store.listTools(p.id).map((t) => t.name)).toEqual(['API']);
+    store.close();
   });
 });
 

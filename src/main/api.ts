@@ -344,6 +344,19 @@ export function createApi(ctx: MainContext): Api {
       store.deleteTool(id);
       changed();
     },
+    async deleteDetectedTool(projectId, key) {
+      requireProject(projectId);
+      store.deleteDetectedTool(projectId, key);
+      changed();
+    },
+    async restoreDetectedTool(projectId, key) {
+      requireProject(projectId);
+      store.restoreDetectedTool(projectId, key);
+      changed();
+    },
+    async getDeletedTools(projectId) {
+      return reader.getDeletedTools(projectId);
+    },
     async openTool(projectId, toolId) {
       const tool = reader.getTools(projectId).find((t) => t.id === toolId);
       if (!tool) return { ok: false, error: 'Tool not found' };

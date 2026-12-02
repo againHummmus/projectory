@@ -31,6 +31,8 @@ export interface ProjectRecord {
   status: ProjectStatus;
   /** Typed by hand; used only while nothing is detected on disk (ideas). */
   manualStack: string[];
+  /** Keys of detected tools the user deleted: they are not shown, although they are still found on disk. */
+  deletedTools: string[];
   /** Typed by hand; used only while there is no local git remote. */
   repoUrl: string;
   createdAt: string;

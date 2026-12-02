@@ -24,6 +24,7 @@ import { linkEnvironment, normalizeUrl, prettyUrl } from '../../../shared/text';
 import {
   STATUSES,
   STATUS_LABELS,
+  type DetectedTool,
   type GitChangeKind,
   type GitCommit,
   type GitInfo,
@@ -425,6 +426,7 @@ function AddCard({ label, onClick }: { label: string; onClick: () => void }) {
 function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail; run: Runner; confirm: Confirm; onRelink: () => void }) {
   // Remembered by key as well: editing a detected tool stores it under a new id.
   const [open, setOpen] = useState<{ id: string; key: string | null } | 'new' | null>(null);
+  const [deleted, setDeleted] = useState<DetectedTool[]>([]);
   const { show } = useToast();
   const tool =
     open && open !== 'new' ? p.tools.find((t) => t.id === open.id || (open.key !== null && t.detectedKey === open.key)) : undefined;
@@ -435,12 +437,29 @@ function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail;
     if (!res.ok) show(res.error, 'danger');
   };
 
+  // Loaded before the dialog opens, so its height does not jump.
+  const add = async () => {
+    setDeleted(await api.getDeletedTools(p.id).catch(() => []));
+    setOpen('new');
+  };
+
   const remove = async (t: ProjectTool) => {
     close();
-    const ok = t.detectedKey
-      ? await confirm(`Discard changes to “${t.name}”?`, 'Its name, path and note go back to what the app finds on disk.', 'Discard')
-      : await confirm(`Delete tool “${t.name}”?`, 'Only the entry is deleted, nothing changes on disk.');
-    if (ok) await run(() => api.deleteTool(t.id), t.detectedKey ? 'Changes discarded' : 'Tool deleted');
+    const key = t.detectedKey;
+    const lost = key && t.stored ? ' Your changes to it will be lost.' : '';
+    const text = key ? `Nothing changes on disk. You can add it back in “Add tool”.${lost}` : 'Only the entry is deleted, nothing changes on disk.';
+    if (!(await confirm(`Delete tool “${t.name}”?`, text))) return;
+    await run(() => (key ? api.deleteDetectedTool(p.id, key) : api.deleteTool(t.id)), 'Tool deleted');
+  };
+
+  const reset = async (t: ProjectTool) => {
+    close();
+    const text = 'Its name, path and note go back to what the app finds on disk.';
+    if (await confirm(`Discard changes to “${t.name}”?`, text, 'Discard')) await run(() => api.deleteTool(t.id), 'Changes discarded');
+  };
+
+  const restore = async (t: DetectedTool) => {
+    if (await run(() => api.restoreDetectedTool(p.id, t.key), 'Tool added back')) close();
   };
 
   return (
@@ -460,8 +479,19 @@ function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail;
               onInfo={() => setOpen({ id: t.id, key: t.detectedKey })}
             />
           ))}
-          <AddCard label="Add tool" onClick={() => setOpen('new')} />
+          <AddCard label="Add tool" onClick={() => void add()} />
         </div>
+      ) : p.folderState === 'ok' ? (
+        <EmptyRow
+          icon={Monitor}
+          title="No local tools"
+          text="Add an app, a folder or a dev server. Tools you deleted can be added back."
+          actions={
+            <Button variant="primary" onClick={() => void add()}>
+              Add tool
+            </Button>
+          }
+        />
       ) : (
         <EmptyRow
           icon={Monitor}
@@ -469,7 +499,7 @@ function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail;
           text="Pick the project folder — your editor, Unity and dev servers are found automatically."
           actions={
             <>
-              <Button onClick={() => setOpen('new')}>Add manually</Button>
+              <Button onClick={() => void add()}>Add manually</Button>
               <Button variant="primary" onClick={onRelink}>
                 Choose folder
               </Button>
@@ -487,7 +517,10 @@ function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail;
           onClose={close}
           onOpen={() => tool && void openTool(tool)}
           onSubmit={(v) => run(() => (tool ? api.saveTool(p.id, tool.id, v) : api.addTool(p.id, v)))}
-          onDelete={tool?.stored ? () => void remove(tool) : undefined}
+          deleted={deleted}
+          onDelete={() => tool && void remove(tool)}
+          onReset={tool?.stored && tool.detectedKey ? () => void reset(tool) : undefined}
+          onRestore={(t) => void restore(t)}
         />
       )}
     </Section>

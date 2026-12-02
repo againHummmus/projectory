@@ -1021,8 +1021,13 @@
 .item-foot .btn {
   flex: 1;
 }
-.item-foot__delete:hover {
+.item-foot .item-foot__delete {
   color: var(--red-text);
+}
+.item-restore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 /* ---------- Toasts ---------- */

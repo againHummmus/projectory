@@ -53,7 +53,8 @@ test/         vitest; test/fixtures = sample project per stack
 Rules:
 - **Computable data is never stored.** Stack, git, last activity, icons, detected tools, auto name/description are read
   from disk live; a note's title (first line) and a link's environment (its name) are derived too. SQLite stores only
-  manual fields. Editing a detected tool stores a copy with `detected_key`, which replaces it in the list. Every table has a UUID `id` and `updated_at` (future cloud sync).
+  manual fields. Editing a detected tool stores a copy with `detected_key`, which replaces it in the list. Deleting one
+  adds its key to `projects.deleted_tools` (and removes the copy); "Add tool" offers to add it back. Every table has a UUID `id` and `updated_at` (future cloud sync).
 - **Claude sees what the user sees**, except tool, service and project notes with "Visible to Claude" off. UI (via main) and MCP
   both read through `ProjectReader`; MCP passes `audience: 'claude'`, and hidden notes are removed in one place
   (`loadItems`). Never build a second read path for MCP. Hiding a note is saved at once, before any waiting text, and a

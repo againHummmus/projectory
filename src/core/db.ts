@@ -154,6 +154,8 @@ const MIGRATIONS: Migration[] = [
   },
   // v4: a project note can be hidden from Claude.
   `ALTER TABLE notes ADD COLUMN visible INTEGER NOT NULL DEFAULT 1;`,
+  // v5: keys of the detected tools the user deleted.
+  `ALTER TABLE projects ADD COLUMN deleted_tools TEXT NOT NULL DEFAULT '[]';`,
 ];
 
 export interface OpenOptions {

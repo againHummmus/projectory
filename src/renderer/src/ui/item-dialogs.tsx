@@ -1,5 +1,5 @@
 // Dialogs for things on a project card: link, local tool, external service, hand-typed stack, repository URL.
-import { Copy, ExternalLink, Eye, EyeOff, Folder, Link, Pencil, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Copy, ExternalLink, Eye, EyeOff, Folder, Link, Pencil, Plus, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Tone } from '../../../shared/technologies';
 import { normalizeUrl, serviceNameFromUrl, serviceTypeFromUrl } from '../../../shared/text';
@@ -8,6 +8,7 @@ import {
   ENVIRONMENT_LABELS,
   SERVICE_TYPES,
   TOOL_TYPES,
+  type DetectedTool,
   type Environment,
   type ProjectLink,
   type ProjectLinkInput,
@@ -185,15 +186,18 @@ function Footer({ submitLabel, busy, disabled, onCancel }: { submitLabel: string
   );
 }
 
-function ViewFooter({ onEdit, onDelete, deleteLabel }: { onEdit: () => void; onDelete?: () => void; deleteLabel: string }) {
+function ViewFooter({ onEdit, onDelete, onReset }: { onEdit: () => void; onDelete: () => void; onReset?: () => void }) {
   return (
     <div className="item-foot">
       <Button icon={<Pencil size={14} />} data-autofocus onClick={onEdit}>
         Edit
       </Button>
-      {onDelete && (
-        <IconButton label={deleteLabel} className="item-foot__delete" onClick={onDelete}>
-          <Trash2 size={15} />
+      <Button icon={<Trash2 size={14} />} className="item-foot__delete" onClick={onDelete}>
+        Delete
+      </Button>
+      {onReset && (
+        <IconButton label="Discard changes to this tool" onClick={onReset}>
+          <RotateCcw size={15} />
         </IconButton>
       )}
     </div>
@@ -235,19 +239,27 @@ export function ToolDialog({
   tool,
   tile,
   defaultPath,
+  deleted,
   onClose,
   onSubmit,
   onOpen,
   onDelete,
+  onReset,
+  onRestore,
 }: {
   /** null: add a new tool. */
   tool: ProjectTool | null;
   tile: ReactNode;
   defaultPath: string;
+  /** Detected tools the user deleted. Offered when adding a tool. */
+  deleted: DetectedTool[];
   onClose: () => void;
   onSubmit: Submit<ToolInput>;
   onOpen: () => void;
-  onDelete?: () => void;
+  onDelete: () => void;
+  /** Only for a detected tool the user has edited. */
+  onReset?: () => void;
+  onRestore: (tool: DetectedTool) => void;
 }) {
   const [editing, setEditing] = useState(!tool);
 
@@ -272,11 +284,7 @@ export function ToolDialog({
           )}
         </div>
         <NoteView note={tool.note} visible={tool.noteVisible} />
-        <ViewFooter
-          onEdit={() => setEditing(true)}
-          onDelete={onDelete}
-          deleteLabel={tool.detectedKey ? 'Discard changes to this tool' : 'Delete tool'}
-        />
+        <ViewFooter onEdit={() => setEditing(true)} onDelete={onDelete} onReset={onReset} />
       </ItemDialog>
     );
   }
@@ -287,6 +295,21 @@ export function ToolDialog({
         tool={tool}
         tile={tile}
         initial={tool ?? { ...EMPTY_TOOL, target: defaultPath }}
+        restore={
+          !tool &&
+          deleted.length > 0 && (
+            <div className="field">
+              <span className="field__label">Deleted earlier</span>
+              <div className="item-restore">
+                {deleted.map((d) => (
+                  <button key={d.key} type="button" className="chip chip--button tone--gray" title="Add back" onClick={() => onRestore(d)}>
+                    <Plus size={12} /> {d.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        }
         onClose={onClose}
         onCancel={tool ? () => setEditing(false) : onClose}
         onOpen={onOpen}
@@ -307,6 +330,7 @@ function ToolForm({
   tool,
   tile,
   initial,
+  restore,
   onClose,
   onCancel,
   onOpen,
@@ -315,6 +339,7 @@ function ToolForm({
   tool: ProjectTool | null;
   tile: ReactNode;
   initial: ToolInput;
+  restore: ReactNode;
   onClose: () => void;
   onCancel: () => void;
   onOpen: () => void;
@@ -344,6 +369,7 @@ function ToolForm({
       ) : (
         <Header tile={PLUS_TILE} eyebrow="New tool" title="Add tool" onClose={onClose} />
       )}
+      {restore}
       <div className="item-form__row">
         <Field label="Name">
           <input className="input" data-autofocus value={v.name} placeholder="VS Code" onChange={(e) => setV({ ...v, name: e.target.value })} />
@@ -480,7 +506,7 @@ export function ServiceDialog({
           </div>
         )}
         <NoteView note={service.note} visible={service.noteVisible} />
-        <ViewFooter onEdit={() => setEditing(true)} onDelete={onDelete} deleteLabel="Delete service" />
+        <ViewFooter onEdit={() => setEditing(true)} onDelete={onDelete} />
       </ItemDialog>
     );
   }

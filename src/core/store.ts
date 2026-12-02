@@ -85,6 +85,7 @@ function toProject(r: Row): ProjectRecord {
     description: strOrNull(r.description),
     status: oneOf(STATUSES, r.status, 'active'),
     manualStack: strings(r.manual_stack),
+    deletedTools: strings(r.deleted_tools),
     repoUrl: str(r.repo_url),
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
@@ -263,6 +264,30 @@ export class Store {
 
   deleteTool(id: string): void {
     this.deleteItem('tools', id);
+  }
+
+  /** The tool is found again on every read, so its key is remembered. The user's edit of it is deleted. */
+  deleteDetectedTool(projectId: string, key: string): void {
+    this.db.exec('BEGIN');
+    try {
+      this.db.prepare('DELETE FROM tools WHERE project_id = ? AND detected_key = ?').run(projectId, key);
+      this.setDeletedTools(projectId, (keys) => [...new Set([...keys, key])]);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  restoreDetectedTool(projectId: string, key: string): void {
+    this.setDeletedTools(projectId, (keys) => keys.filter((k) => k !== key));
+  }
+
+  private setDeletedTools(projectId: string, change: (keys: string[]) => string[]): void {
+    const keys = change(this.getProject(projectId)?.deletedTools ?? []);
+    this.db
+      .prepare('UPDATE projects SET deleted_tools = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(keys), now(), projectId);
   }
 
   listServices(projectId?: string): Service[] {
