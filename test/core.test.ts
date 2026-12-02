@@ -20,7 +20,7 @@ import { detectSecret } from '../src/shared/secrets';
 import { parseHead } from '../src/main/link-preview';
 import { fuzzyScore, linkEnvironment, normalizeUrl, serviceNameFromUrl, serviceTypeFromUrl } from '../src/shared/text';
 import { technologyName, technologyTone } from '../src/shared/technologies';
-import { fitLines } from '../src/shared/fit';
+import { fitTags } from '../src/shared/fit';
 import type { ServiceInput, ToolInput } from '../src/shared/types';
 
 const FIXTURES = path.join(__dirname, 'fixtures');
@@ -315,24 +315,22 @@ describe('technologies', () => {
 });
 
 describe('fitting tags', () => {
-  const MORE = 30;
-  it('shows everything when it fits', () => {
-    expect(fitLines([50, 50], [104], 4, MORE)).toEqual({ lines: [[0, 1]], hidden: 0 });
-    expect(fitLines([], [100], 4, MORE)).toEqual({ lines: [], hidden: 0 });
-  });
-  it('uses no more lines than needed, and the last line is the narrow one', () => {
-    expect(fitLines([50], [300, 300, 60], 4, MORE)).toEqual({ lines: [[0]], hidden: 0 });
-    expect(fitLines([50, 50, 50], [120, 120, 60], 4, MORE)).toEqual({ lines: [[0, 1], [2]], hidden: 0 });
-    // All three fit in the upper line, but the room next to the button must not stay empty.
-    expect(fitLines([50, 50, 50], [300, 300, 110], 4, MORE)).toEqual({ lines: [[0], [1, 2]], hidden: 0 });
+  const fit = (widths: number[], room: number) => fitTags(widths, room, 4, 30, 3);
+  it('shows up to three, even when there is room for more', () => {
+    expect(fit([], 100)).toBe(0);
+    expect(fit([50, 50], 104)).toBe(2);
+    expect(fit([50, 50, 50], 158)).toBe(3);
+    expect(fit([50, 50, 50, 50], 1000)).toBe(3);
   });
   it('makes room for the counter only when something is hidden', () => {
-    expect(fitLines([50, 50, 50], [110], 4, MORE)).toEqual({ lines: [[0]], hidden: 2 });
-    expect(fitLines([50, 50, 50], [140], 4, MORE)).toEqual({ lines: [[0, 1]], hidden: 1 });
-    expect(fitLines([50, 50, 50, 50], [104, 60], 4, MORE)).toEqual({ lines: [[0, 1], []], hidden: 2 });
+    expect(fit([50, 50, 50, 50], 191)).toBe(2); // three tags and the counter need 192
+    expect(fit([50, 50, 50, 50], 192)).toBe(3);
+    expect(fit([50, 50, 50], 157)).toBe(2);
+    expect(fit([50, 50], 103)).toBe(1);
   });
-  it('lets an oversized first tag through instead of showing nothing', () => {
-    expect(fitLines([500], [100], 4, MORE)).toEqual({ lines: [[0]], hidden: 0 });
+  it('always shows at least one', () => {
+    expect(fit([500], 100)).toBe(1);
+    expect(fit([500, 50], 100)).toBe(1);
   });
 });
 

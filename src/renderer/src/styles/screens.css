@@ -495,15 +495,11 @@
   line-height: 1.15;
   transition: color 150ms ease-out;
 }
-/* With three lines of tags the title reaches the icon */
-.folder__body:has([data-lines='3']) .folder__title {
-  padding-right: 68px;
-}
 /* As tall as the button, so titles line up on cards that have none */
-.folder .fitted__line--last {
+.folder .fitted {
   min-height: 28px;
 }
-.fitted .chip {
+.fitted .chip:not(.chip--more) {
   background: color-mix(in srgb, var(--tone-surface) var(--chip-fill), var(--surface));
 }
 .folder:hover .folder__icon,

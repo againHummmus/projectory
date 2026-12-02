@@ -607,7 +607,6 @@ function FolderCard({ width, ...props }: ItemProps & { width: number }) {
         </div>
         <FittedStack
           stack={p.stack}
-          lines={3}
           lead={missingChip(p)}
           aside={p.folderState === 'ok' && <OpenInButton project={p} variant="solid" />}
         />
@@ -645,7 +644,7 @@ function ProjectRow(props: ItemProps) {
       <div className="row__time">
         <LastActivity project={p} />
       </div>
-      <FittedStack className="fitted--end" stack={p.stack} lines={1} lead={missingChip(p)} />
+      <FittedStack className="fitted--end" stack={p.stack} lead={missingChip(p)} />
       {p.folderState === 'ok' && <span className="row__sep" />}
       <OpenInButton project={p} variant="soft" />
     </div>

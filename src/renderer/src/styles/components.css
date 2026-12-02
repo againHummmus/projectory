@@ -215,38 +215,32 @@
   flex-wrap: wrap;
 }
 
-/* Tags that fill the available lines (see FittedStack) */
+/* One line of tags and what shares it (see FittedStack) */
 .fitted {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.fitted__line {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.fitted__line > span {
-  display: inline-flex;
-  flex: none;
-}
-.fitted__line--last {
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--s-2);
+  min-width: 0;
 }
-/* One line sits on the button's bottom edge. With several, even spacing between the lines matters more. */
-.fitted:not([data-lines='0'], [data-lines='1']) .fitted__line--last {
-  align-items: flex-start;
-}
-.fitted__tail {
-  overflow: hidden; /* cuts a single tag that is wider than the line */
-}
-.fitted--end .fitted__line--last {
+.fitted--end {
   justify-content: flex-end;
+}
+.fitted__tags {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+/* Only a single tag wider than the line gets cut, never the counter */
+.fitted__tags > span:not(.chip) {
+  display: inline-flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.fitted__aside {
+  display: inline-flex;
+  flex: none;
 }
 /* Invisible copy of all tags, used to measure them. Zero-sized, so it takes no room and causes no scrolling. */
 .fitted__ruler {
@@ -260,6 +254,14 @@
 .fitted__ruler > span {
   display: inline-flex;
   flex: none;
+}
+
+/* "+3": how many tags are not shown */
+.chip.chip--more {
+  flex: none;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .badge {
