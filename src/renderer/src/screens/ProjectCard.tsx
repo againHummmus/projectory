@@ -792,17 +792,33 @@ function Timeline({ projectId, git, branch }: { projectId: string; git: GitInfo;
           </li>
         ))}
       </ol>
-      {canExpand && (
-        <button
-          className={`scroll-hint ${expanded ? 'scroll-hint--up' : ''}`}
-          aria-label={expanded ? 'Show fewer commits' : 'Show more commits'}
-          title={expanded ? 'Show fewer commits' : 'Show more commits'}
-          aria-expanded={expanded}
-          onClick={() => setExpanded((e) => !e)}
-        >
-          <ArrowDown size={20} strokeWidth={1.5} />
-        </button>
-      )}
+      {canExpand && <ScrollHint expanded={expanded} onClick={() => setExpanded((e) => !e)} />}
     </div>
+  );
+}
+
+function ScrollHint({ expanded, onClick }: { expanded: boolean; onClick: () => void }) {
+  const [bob, setBob] = useState(false);
+  const hovered = useRef(false);
+  const label = expanded ? 'Show fewer commits' : 'Show more commits';
+  return (
+    <button
+      className={`scroll-hint ${expanded ? 'scroll-hint--up' : ''} ${bob ? 'scroll-hint--bob' : ''}`}
+      aria-label={label}
+      title={label}
+      aria-expanded={expanded}
+      onClick={onClick}
+      onMouseEnter={() => {
+        hovered.current = true;
+        setBob(true);
+      }}
+      onMouseLeave={() => {
+        hovered.current = false;
+      }}
+      // The end of a round: the arrow is in the center, so stopping here does not make it jump.
+      onAnimationIteration={() => !hovered.current && setBob(false)}
+    >
+      <ArrowDown size={20} strokeWidth={1.5} />
+    </button>
   );
 }

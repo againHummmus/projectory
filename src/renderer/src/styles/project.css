@@ -796,36 +796,46 @@ button.round-add:focus-visible {
   bottom: 0;
 }
 
+/* The same dashed circle as in "Add tool" */
 .scroll-hint {
   display: grid;
   place-items: center;
   position: absolute;
   bottom: var(--s-3);
   left: 50%;
-  width: 40px;
-  height: 49px;
-  margin-left: -20px;
-  border: 1px dashed var(--accent);
-  border-top: 0;
-  border-radius: 0 0 20px 20px;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  border: 1px dashed var(--accent-border);
+  border-radius: 50%;
   color: var(--accent);
 }
-/* On hover the arrow bobs up and down by 5px, as in Figma. "rotate" is separate, so it works for both arrows. */
-.scroll-hint:hover svg {
-  animation: bob 350ms ease-in-out infinite alternate;
+.scroll-hint:focus-visible {
+  border-radius: 50%;
+}
+/* On hover the arrow bobs by 5px, as in Figma, but evenly around the center of the circle. Every round starts and
+   ends in the center, where it stops after the mouse leaves. "rotate" is separate, so it works for both arrows. */
+.scroll-hint--bob svg {
+  animation: bob 700ms infinite;
 }
 @keyframes bob {
-  to {
-    transform: translateY(-5px);
+  0%,
+  50% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  25% {
+    transform: translateY(-2.5px);
+    animation-timing-function: ease-in;
+  }
+  75% {
+    transform: translateY(2.5px);
+    animation-timing-function: ease-in;
   }
 }
 .scroll-hint--up {
   position: static;
   margin: var(--s-2) auto 0;
-  border-top: 1px dashed var(--accent);
-  border-bottom: 0;
-  border-radius: 20px 20px 0 0;
-  transform: none;
 }
 .scroll-hint--up svg {
   rotate: 180deg;
