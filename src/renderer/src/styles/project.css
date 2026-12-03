@@ -22,7 +22,7 @@
   top: -20px;
   z-index: 10;
   padding: var(--s-8) 0 var(--s-2);
-  pointer-events: none; /* the fade must not block what is under it */
+  pointer-events: none; /* only the buttons take clicks */
 }
 .project-bar__inner {
   display: flex;
@@ -42,6 +42,8 @@
   gap: var(--s-2);
 }
 .project-bar::before {
+  inset: 0; /* a straight edge, no fade */
+  mask-image: none;
   background: var(--surface);
 }
 .status-select {
