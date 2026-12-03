@@ -131,7 +131,7 @@
   transition: var(--dissolve);
 }
 .app-link:hover {
-  border-color: var(--border-input);
+  border-color: var(--border-strong);
 }
 .app-link__open {
   display: inline-flex;
@@ -169,7 +169,7 @@
   opacity: 1;
 }
 .app-link__edit:hover {
-  background: var(--surface-active);
+  background: var(--hover-fill);
   color: var(--text);
 }
 .app-links__hint {
@@ -292,7 +292,7 @@
   transform: scale(1.3);
 }
 .item-card__info:hover {
-  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 .item-card__info:focus-visible,
 button.round-add:focus-visible {
@@ -447,7 +447,7 @@ button.round-add:focus-visible {
   pointer-events: auto;
 }
 .note-tab__close:hover {
-  background: var(--surface-active);
+  background: var(--hover-fill);
   color: var(--red-text);
 }
 
@@ -495,13 +495,13 @@ button.round-add:focus-visible {
 }
 .note-style:hover,
 .note-tool:hover {
-  background: var(--surface-hover);
+  background: var(--hover-fill);
   color: var(--text);
 }
 .note-tool--on,
 .note-tool--on:hover {
-  background: var(--surface-active);
-  color: var(--text);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .note-body {
@@ -637,7 +637,7 @@ button.round-add:focus-visible {
 }
 .uncommitted:hover,
 .uncommitted[aria-expanded='true'] {
-  border-color: var(--tone);
+  border-color: var(--border-strong);
 }
 .git-chip {
   display: inline-flex;
@@ -665,7 +665,7 @@ button.round-add:focus-visible {
 }
 .git-chip:hover:not(:disabled),
 .git-chip[aria-expanded='true'] {
-  border-color: var(--border-input);
+  border-color: var(--border-strong);
 }
 
 .changes {

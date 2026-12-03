@@ -58,8 +58,8 @@
   --canvas-dot: #ecebec; /* 2/3 of the Figma contrast (#e4e3e4) */
   --surface: #ffffff;
   --surface-2: #f5f5f5;
-  --surface-hover: #f9f9f9;
   --surface-active: #f0eff0;
+  --hover-fill: var(--surface-active); /* ghost controls on hover; see "Hover system" in CLAUDE.md */
   --border: #eaeaea;
   --border-strong: #dad9da;
   --border-input: #919191;
@@ -99,6 +99,7 @@
   --red-tint: #e84023;
   --red-surface: #ffe7e1;
   --red-text: #de2c0e;
+  --red-hover: #cc381f;
   --tone-soft: 9%;
   --tone-border: 27%;
   /* How much of the tone's surface color shows in chips on project cards. */
@@ -121,7 +122,6 @@
     --canvas-dot: #282528; /* 2/3 of the Figma contrast (#343034) */
     --surface: #242124;
     --surface-2: #161416;
-    --surface-hover: #2a272a;
     --surface-active: #343034;
     --border: #343034;
     --border-strong: #4a454a;
@@ -160,6 +160,7 @@
     --red-tint: #ff6b70;
     --red-surface: #3f1d20;
     --red-text: #ff8a8f;
+    --red-hover: #ff8589;
     --tone-soft: 25%;
     --tone-border: 35%;
     --chip-fill: 100%;

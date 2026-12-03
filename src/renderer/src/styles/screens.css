@@ -64,10 +64,14 @@
   border-radius: var(--radius-sm);
   color: var(--text-2);
 }
-.titlebar__icon:hover,
-.titlebar__icon--on {
-  background: var(--surface-active);
+.titlebar__icon:hover {
+  background: var(--hover-fill);
   color: var(--text);
+}
+.titlebar__icon--on,
+.titlebar__icon--on:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 /* The sun slides up and the moon comes from below */
@@ -280,10 +284,10 @@
   color: var(--tone-text);
 }
 .applied:hover {
-  border-color: var(--border-input);
+  border-color: var(--border-strong);
 }
 .applied:hover svg {
-  color: var(--red);
+  color: var(--red-text);
 }
 .filters__sep {
   width: 2px;
@@ -364,7 +368,7 @@
   transition: var(--dissolve);
 }
 .filter-option:hover {
-  background: var(--surface-hover);
+  background: var(--accent-soft);
 }
 .filter-option__label {
   overflow: hidden;
@@ -937,7 +941,6 @@
 }
 .folder-add:hover {
   border-color: var(--accent);
-  background: var(--accent-soft);
 }
 .scan-path {
   height: 18px;
@@ -1006,7 +1009,7 @@
   transition: var(--dissolve);
 }
 .result:hover {
-  background: var(--surface-hover);
+  background: var(--accent-soft);
 }
 .result--off > :not(.checkbox) {
   opacity: 0.5;

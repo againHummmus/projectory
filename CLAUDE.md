@@ -95,6 +95,13 @@ Rules:
   scrollbar gutter, so the page never changes width.
 - The dotted background is `fixed`; the sticky list bar repeats it, so the dots line up. The project bar is `--surface`. Hover effects follow the Figma
   variants: do not add motion that is not there.
+- **Hover system** — the hover follows how the control looks at rest (tokens in `tokens.css`):
+  ghost (no border, no fill) → `--hover-fill` + `--text`; outline (gray border) → border `--border-strong`, fill
+  unchanged; text field → border `--border-input`; soft (blue) → border `--accent` (inset shadow if it has no border);
+  solid → `--accent-hover` / `--red-hover`. "On" / selected is always `--accent-soft` + `--accent`, never the
+  same as hover. Lists to choose from (menus, filters, Ctrl+K, onboarding results) → `--accent-soft`. Text links:
+  gray → `--text`, blue → `--accent-hover`. Remove / delete → `--red-text`. Cards (folders, rows, tool and service
+  cards) keep their Figma variants (150 ms, status or accent color).
 - **Motion is smooth:** hover, focus and selection use `var(--dissolve)` (100 ms). Buttons, selects and options get it
   in `base.css`; a rule with its own `transition` must include it, anything else that changes must add it. No
   overshoot. Menus, popovers, dialogs and toasts fade out when closed (`fadeOut` in `ui/overlay.tsx`).
