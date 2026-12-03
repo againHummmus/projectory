@@ -8,6 +8,7 @@ directories:
 files:
   - out/**/*
   - package.json
+  - resources/**  # the window icon (src/main/index.ts)
 # The MCP server runs outside the app window (Claude launches it), keep it as a plain file.
 asarUnpack:
   - out/mcp/**

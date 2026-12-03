@@ -9,6 +9,7 @@ import { Onboarding } from './screens/Onboarding';
 import { ProjectCard } from './screens/ProjectCard';
 import { NO_FILTERS, ProjectList, type ListFilters } from './screens/ProjectList';
 import { Settings } from './screens/Settings';
+import logo from './assets/logo.png';
 import { Dialog, ToastProvider, useToast } from './ui/overlay';
 import { Button, Kbd, Loading, NothingHere } from './ui/primitives';
 
@@ -107,6 +108,7 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
     <div className="app">
       <header className={`titlebar ${isMac ? 'titlebar--mac' : ''}`}>
         <button className="titlebar__brand" onClick={() => go({ name: 'list' })}>
+          <img className="titlebar__logo" src={logo} alt="" />
           Projectory
           {projects && <span className="titlebar__count">{projects.length}</span>}
         </button>

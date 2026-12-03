@@ -29,6 +29,9 @@
   height: 30px;
   font-weight: 600;
 }
+.titlebar__logo {
+  height: 20px;
+}
 .titlebar__count {
   color: var(--text-3);
   font-weight: 500;

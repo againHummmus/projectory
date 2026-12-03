@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import icon from '../../resources/icon.png?asset';
 import { openDatabase } from '../core/db';
 import { copyLegacyData } from '../core/legacy';
 import { defaultDataDir, defaultDbPath, legacyDataDir } from '../core/paths';
@@ -30,6 +31,7 @@ function createWindow(): BrowserWindow {
     minHeight: 540,
     show: false,
     title: 'Projectory',
+    icon, // Windows and Linux; the installed app also gets it from build/icon.png
     backgroundColor: c.bg,
     titleBarStyle: 'hidden',
     ...(isMac
@@ -103,6 +105,7 @@ if (!app.requestSingleInstanceLock()) {
       win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbols, height: 47 });
     });
 
+    if (isMac && !app.isPackaged) app.dock?.setIcon(icon); // the packaged app has it in its bundle
     win = createWindow();
 
     app.on('activate', () => {
