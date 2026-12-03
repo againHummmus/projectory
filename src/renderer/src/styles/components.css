@@ -902,9 +902,7 @@
   inset: 0;
   z-index: 40;
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: max(var(--titlebar-h), 10vh) var(--s-4) var(--s-4);
+  padding: var(--s-4);
   overflow-y: auto;
   background: var(--overlay);
   animation: backdrop-in var(--dur) var(--ease-out);
@@ -916,6 +914,7 @@
   }
 }
 .dialog {
+  margin: auto; /* centers, and unlike align-items keeps the top of a tall dialog reachable */
   width: min(480px, 100%);
   padding: var(--s-5);
   border-radius: var(--radius-lg);
