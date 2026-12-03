@@ -21,20 +21,41 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { noteTitle, noteToText, parseNote } from '../../../shared/notes';
 import { normalizeUrl } from '../../../shared/text';
 import type { Note } from '../../../shared/types';
 import { api, errorMessage, modKey } from '../lib/bridge';
-import { NOTE_TAB, NOTE_TAB_CURVE, NoteTabShape } from './graphics';
+import { noteTab, NoteTabShape, noteTabsWidth } from './graphics';
 import { TextDialog } from './item-dialogs';
 import { Menu, useToast } from './overlay';
 import { SecretWarning, Switch } from './primitives';
 
 const SAVE_DELAY_MS = 600;
 
-/** The whole tab is clickable, but not the corners where its neighbors are. */
-const TAB_AREA = { clipPath: `path("${NOTE_TAB_CURVE}Z")` };
+/** One tab. All of its shape is clickable, but not the corners where its neighbors are. */
+function TabFrame({
+  index,
+  className,
+  zIndex,
+  button,
+  children,
+}: {
+  index: number;
+  className: string;
+  zIndex: number;
+  button: ButtonHTMLAttributes<HTMLButtonElement>;
+  children?: ReactNode;
+}) {
+  const { x, width, padding, curve } = noteTab(index);
+  return (
+    <div className={`note-tab ${className}`} style={{ left: x, width, zIndex }}>
+      <NoteTabShape index={index} />
+      <button type="button" className="note-tab__title" style={{ padding, clipPath: `path("${curve}Z")` }} {...button} />
+      {children}
+    </div>
+  );
+}
 
 interface Tab {
   /** Stable for the life of the screen, unlike the note id, which appears with the first save. */
@@ -158,9 +179,8 @@ export function Notes({
   const active = tabs.find((t) => t.key === activeKey) ?? tabs[0];
 
   const add = () => {
-    // Reuse an empty tab instead of piling them up.
-    const tab = tabs.find((t) => !noteToText(t.body)) ?? newTab();
-    if (!tabs.includes(tab)) setTabs([...tabs, tab]);
+    const tab = newTab();
+    setTabs([...tabs, tab]);
     setActiveKey(tab.key);
   };
 
@@ -186,44 +206,47 @@ export function Notes({
   return (
     <section className="notes" aria-label="Notes">
       <div className="notes__scroll">
-        <div className="notes__tabs" role="tablist" style={{ width: tabs.length * NOTE_TAB.step + NOTE_TAB.width }}>
+        <div className="notes__tabs" role="tablist" style={{ width: noteTabsWidth(tabs.length + 1) }}>
           {tabs.map((tab, i) => {
             const on = tab.key === active.key;
             const title = noteTitle(tab.body);
             return (
-              <div
+              <TabFrame
                 key={tab.key}
-                className={`note-tab ${on ? 'note-tab--on' : ''}`}
-                style={{ left: i * NOTE_TAB.step, zIndex: on ? tabs.length + 2 : tabs.length - i }}
+                index={i}
+                className={on ? 'note-tab--on' : ''}
+                zIndex={on ? tabs.length + 2 : tabs.length - i}
+                button={{
+                  role: 'tab',
+                  'aria-selected': on,
+                  title: title || 'New note',
+                  onClick: () => setActiveKey(tab.key),
+                  children: <span className="note-tab__label">{title || 'New note'}</span>,
+                }}
               >
-                <NoteTabShape />
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  className="note-tab__title"
-                  style={TAB_AREA}
-                  title={title || 'New note'}
-                  onClick={() => setActiveKey(tab.key)}
-                >
-                  <span className="note-tab__label">{title || 'New note'}</span>
-                </button>
                 {(title || tabs.length > 1) && (
                   <button type="button" className="note-tab__close" aria-label={`Delete note ${title}`} onClick={() => void close(tab)}>
                     <X size={12} />
                   </button>
                 )}
-              </div>
+              </TabFrame>
             );
           })}
-          <div className="note-tab note-tab--add" style={{ left: tabs.length * NOTE_TAB.step, zIndex: 0 }}>
-            <NoteTabShape />
-            <button type="button" className="note-tab__title" style={TAB_AREA} aria-label="New note" title="New note" onClick={add}>
-              <span className="round-add round-add--sm">
-                <Plus size={12} />
-              </span>
-            </button>
-          </div>
+          <TabFrame
+            index={tabs.length}
+            className="note-tab--add"
+            zIndex={0}
+            button={{
+              'aria-label': 'New note',
+              title: 'New note',
+              onClick: add,
+              children: (
+                <span className="round-add round-add--sm">
+                  <Plus size={12} />
+                </span>
+              ),
+            }}
+          />
         </div>
       </div>
       <div className="notes__card" role="tabpanel">

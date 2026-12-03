@@ -19,19 +19,38 @@ export function folderPath(w: number, h = FOLDER_HEIGHT): string {
 
 // ---------- Note tab ----------
 
-export const NOTE_TAB = { width: 187, step: 133, height: 30 };
+const TAB_HEIGHT = 30;
+/** Width of a slanted side. Neighbors share it: their sides cross there. */
+const TAB_SIDE = 28;
+const TAB_BODY = 160;
 
-/** Outline of a tab, also used as its click area. */
-export const NOTE_TAB_CURVE =
-  'M0 29.5C7.8 29.5 15 25.7 19.6 19.4L26.2 10.1C30.7 3.8 38 0.5 45.8 0.5H141C148.8 0.5 156 3.8 160.6 10.1L167.2 19.4C171.7 25.7 179 29.5 186.8 29.5';
+/** The first tab starts at the card's left edge, so its left side is straight. */
+export function noteTab(index: number) {
+  const first = index === 0;
+  const left = first ? 0 : TAB_SIDE;
+  const right = left + TAB_BODY;
+  const width = right + TAB_SIDE;
+  const start = first ? 'M0.5 29.5V12.5a12 12 0 0 1 12-12' : 'M0 29.5C6 29.5 8.5 27.6 10.5 23L17.5 7C19.5 2.4 22 0.5 28 0.5';
+  return {
+    x: first ? 0 : index * (TAB_BODY + TAB_SIDE) - TAB_SIDE,
+    width,
+    /** Centers the title at half the height, where a slanted side has taken half of its width. */
+    padding: `0 ${TAB_SIDE}px 0 ${first ? TAB_SIDE / 2 : TAB_SIDE}px`,
+    /** Outline, also used as the click area. */
+    curve: `${start}H${right}c6 0 8.5 1.9 10.5 6.5l7 16c2 4.6 4.5 6.5 10.5 6.5`,
+  };
+}
 
-export function NoteTabShape() {
-  const curve = NOTE_TAB_CURVE;
+/** Width of a row of tabs. */
+export const noteTabsWidth = (count: number) => count * (TAB_BODY + TAB_SIDE);
+
+export function NoteTabShape({ index }: { index: number }) {
+  const { curve, width } = noteTab(index);
   return (
-    <svg className="note-tab__shape" width={NOTE_TAB.width} height={NOTE_TAB.height} aria-hidden>
-      <path className="note-tab__fill" d={`${curve}V30H0Z`} />
+    <svg className="note-tab__shape" width={width} height={TAB_HEIGHT} aria-hidden>
+      <path className="note-tab__fill" d={`${curve}V30H${index === 0 ? 0.5 : 0}Z`} />
       {/* The card's top border, which this tab covers. The active tab hides it and opens into the card. */}
-      <path className="note-tab__base" d="M0 29.5H186.8" />
+      <path className="note-tab__base" d={`M0 29.5H${width}`} />
       <path className="note-tab__line" d={curve} />
     </svg>
   );

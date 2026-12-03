@@ -377,7 +377,6 @@ button.round-add:focus-visible {
   position: relative;
   z-index: 1;
   margin-bottom: -1px; /* the active tab covers the card border */
-  padding: 0 0 0 76px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -389,7 +388,6 @@ button.round-add:focus-visible {
 .note-tab {
   position: absolute;
   top: 0;
-  width: 187px;
   height: 30px;
   pointer-events: none; /* tabs overlap: only their buttons catch the mouse */
 }
@@ -415,13 +413,12 @@ button.round-add:focus-visible {
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 0 44px;
   color: var(--text-3);
   pointer-events: auto;
   transition: var(--dissolve);
 }
 .note-tab__label {
-  max-width: 100%;
+  max-width: calc(100% - 52px); /* room for the close button, the same on both sides to stay centered */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -437,20 +434,15 @@ button.round-add:focus-visible {
 }
 .note-tab__close {
   position: absolute;
-  top: 7px;
-  right: 26px;
+  top: 6px;
+  right: 32px; /* left of the slanted side, where the next tab begins */
   display: grid;
   place-items: center;
   width: 18px;
   height: 18px;
   border-radius: var(--radius-xs);
   color: var(--text-3);
-  opacity: 0;
   pointer-events: auto;
-}
-.note-tab:hover .note-tab__close,
-.note-tab:focus-within .note-tab__close {
-  opacity: 1;
 }
 .note-tab__close:hover {
   background: var(--surface-active);
@@ -460,7 +452,7 @@ button.round-add:focus-visible {
 .notes__card {
   min-height: 280px;
   padding: 22px;
-  border-radius: var(--radius-lg);
+  border-radius: 0 var(--radius-lg) var(--radius-lg); /* the first tab stands on the top left corner */
   border: 1px solid var(--border);
   background: var(--surface);
 }
@@ -839,8 +831,5 @@ button.round-add:focus-visible {
   .project-icon--lg {
     width: 112px;
     height: 112px;
-  }
-  .notes__scroll {
-    padding-left: 12px;
   }
 }
