@@ -55,7 +55,9 @@ export function redactHome(text: string): string {
 export function folderGroup(projectPath: string, roots: string[]): string {
   const key = pathKey(projectPath);
   const root = roots
-    .filter((r) => key.startsWith(pathKey(r) + path.sep) || key.startsWith(pathKey(r).replace(/[\/]+$/, '') + path.sep))
+    .filter(
+      (r) => key.startsWith(pathKey(r) + path.sep) || key.startsWith(pathKey(r).replace(/[\\/]+$/, '') + path.sep),
+    )
     .sort((a, b) => b.length - a.length)[0];
   const parent = path.dirname(path.resolve(projectPath));
   if (!root) return path.basename(parent) || parent;

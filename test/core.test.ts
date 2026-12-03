@@ -687,6 +687,10 @@ describe('folder groups', () => {
     expect(folderGroup(path.join(root, 'solo'), [root])).toBe('projects');
     expect(folderGroup(path.resolve('/elsewhere/tools/x'), [root])).toBe('tools');
   });
+  it('works with a whole disk as the scan root (C:\\ on Windows, / on macOS)', () => {
+    const disk = path.parse(path.resolve('/')).root;
+    expect(folderGroup(path.join(disk, 'Work', 'clients', 'x'), [disk])).toBe('Work / clients');
+  });
 });
 
 describe('git parsing', () => {
