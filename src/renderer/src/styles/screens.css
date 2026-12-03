@@ -776,7 +776,7 @@
   color: var(--text-3);
 }
 .palette__list {
-  max-height: min(52vh, 420px);
+  height: min(52vh, 420px); /* fixed: a centered dialog would jump with every change of the results */
   overflow-y: auto;
   padding: 4px;
 }
