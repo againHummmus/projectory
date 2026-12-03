@@ -48,9 +48,9 @@
   --dur: 180ms;
   --dur-slow: 320ms;
   /* Hover, focus and selection. To add a movement: "transition: var(--dissolve), transform …" */
-  --dissolve: color var(--dur-fast) ease-out, background-color var(--dur-fast) ease-out,
-    border-color var(--dur-fast) ease-out, box-shadow var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out,
-    stroke var(--dur-fast) ease-out;
+  --dissolve:
+    color var(--dur-fast) ease-out, background-color var(--dur-fast) ease-out, border-color var(--dur-fast) ease-out,
+    box-shadow var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out, stroke var(--dur-fast) ease-out;
 
   /* Color: light */
   --bg: #f9f9f9;

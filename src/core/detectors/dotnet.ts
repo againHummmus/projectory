@@ -19,6 +19,11 @@ export const dotnetDetector: StackDetector = {
     if (uses('UseMaui')) details.push('.NET MAUI');
     if (uses('UseWPF')) details.push('WPF');
     if (uses('UseWindowsForms')) details.push('WinForms');
-    return { id: 'dotnet', label: versions.length ? `.NET ${Math.max(...versions)}` : '.NET', details, category: 'platform' };
+    return {
+      id: 'dotnet',
+      label: versions.length ? `.NET ${Math.max(...versions)}` : '.NET',
+      details,
+      category: 'platform',
+    };
   },
 };

@@ -53,12 +53,19 @@ export function Settings({
       <BackLink onClick={onBack} />
       <h1 className="page-title">Settings</h1>
 
-      <Group title="Project folders" text="The app scans these folders for projects at every launch. Manually removed projects will not reappear.">
+      <Group
+        title="Project folders"
+        text="The app scans these folders for projects at every launch. Manually removed projects will not reappear."
+      >
         {roots.map((r) => (
           <div key={r.id} className="inset-row">
             <Folder size={14} />
             <span className="inset-row__main inset-row__path">{r.path}</span>
-            <IconButton label={`Remove folder ${r.path}`} size="sm" onClick={async () => setRoots(await api.removeRoot(r.id))}>
+            <IconButton
+              label={`Remove folder ${r.path}`}
+              size="sm"
+              onClick={async () => setRoots(await api.removeRoot(r.id))}
+            >
               <X size={14} />
             </IconButton>
           </div>
@@ -68,7 +75,12 @@ export function Settings({
           <Button icon={<FolderPlus size={14} />} onClick={() => void addRoots()}>
             Add folder
           </Button>
-          <Button icon={<RefreshCw size={14} />} loading={scanning} disabled={!roots.length} onClick={() => void rescan()}>
+          <Button
+            icon={<RefreshCw size={14} />}
+            loading={scanning}
+            disabled={!roots.length}
+            onClick={() => void rescan()}
+          >
             Rescan
           </Button>
         </div>
@@ -92,16 +104,24 @@ export function Settings({
       </Group>
 
       <Group title="Link previews">
-        <SwitchRow label="Link previews" checked={settings.linkPreviews} onChange={(v) => onChange({ linkPreviews: v })}>
-          Site title and icon for services. The app requests only the linked page itself, with no third-party services. Your
-          data is not sent anywhere.
+        <SwitchRow
+          label="Link previews"
+          checked={settings.linkPreviews}
+          onChange={(v) => onChange({ linkPreviews: v })}
+        >
+          Site title and icon for services. The app requests only the linked page itself, with no third-party services.
+          Your data is not sent anywhere.
         </SwitchRow>
       </Group>
 
       <Group title="Crash reports">
-        <SwitchRow label="Crash reports" checked={!!settings.crashReports} onChange={(v) => onChange({ crashReports: v })}>
-          If the app crashes, you will be offered the option to send a report at the next launch. No personal data; you choose
-          whether to send it.
+        <SwitchRow
+          label="Crash reports"
+          checked={!!settings.crashReports}
+          onChange={(v) => onChange({ crashReports: v })}
+        >
+          If the app crashes, you will be offered the option to send a report at the next launch. No personal data; you
+          choose whether to send it.
         </SwitchRow>
       </Group>
 

@@ -1,5 +1,18 @@
 // Dialogs for things on a project card: link, local tool, external service, hand-typed stack, repository URL.
-import { Copy, ExternalLink, Eye, EyeOff, Folder, Link, Pencil, Plus, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
+import {
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Folder,
+  Link,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Tone } from '../../../shared/technologies';
 import { normalizeUrl, serviceNameFromUrl, serviceTypeFromUrl } from '../../../shared/text';
@@ -25,7 +38,13 @@ import { Button, Dot, IconButton, SecretWarning, Segmented, Switch } from './pri
 
 export const ENVIRONMENT_TONE: Record<Environment, Tone> = { production: 'green', staging: 'orange', other: 'gray' };
 
-export const TOOL_TONE: Record<ToolType, Tone> = { editor: 'blue', engine: 'gray', server: 'green', app: 'pink', other: 'orange' };
+export const TOOL_TONE: Record<ToolType, Tone> = {
+  editor: 'blue',
+  engine: 'gray',
+  server: 'green',
+  app: 'pink',
+  other: 'orange',
+};
 
 export const SERVICE_TONE: Record<ServiceType, Tone> = {
   design: 'pink',
@@ -106,7 +125,15 @@ function Field({ label, hint, children, wide }: { label: string; hint?: string; 
   );
 }
 
-function Select<T extends string>({ value, options, onChange }: { value: T; options: Record<T, string>; onChange: (v: T) => void }) {
+function Select<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: Record<T, string>;
+  onChange: (v: T) => void;
+}) {
   return (
     <select className="input select" value={value} onChange={(e) => onChange(e.target.value as T)}>
       {(Object.keys(options) as T[]).map((k) => (
@@ -173,7 +200,17 @@ function NoteView({ note, visible }: { note: string; visible: boolean }) {
   );
 }
 
-function Footer({ submitLabel, busy, disabled, onCancel }: { submitLabel: string; busy: boolean; disabled: boolean; onCancel: () => void }) {
+function Footer({
+  submitLabel,
+  busy,
+  disabled,
+  onCancel,
+}: {
+  submitLabel: string;
+  busy: boolean;
+  disabled: boolean;
+  onCancel: () => void;
+}) {
   return (
     <div className="item-foot">
       <Button type="button" onClick={onCancel}>
@@ -231,7 +268,8 @@ const EMPTY_TOOL: ToolInput = { name: '', type: 'app', target: '', note: '', not
 function targetHint(type: ToolType, name: string): string {
   if (type === 'server') return 'Opens in your default browser.';
   if (type === 'editor') return `${name.trim() || 'The editor'} opens this folder as a workspace.`;
-  if (type === 'engine') return 'Opens with the Unity version the project uses. Other engines open as a file or folder.';
+  if (type === 'engine')
+    return 'Opens with the Unity version the project uses. Other engines open as a file or folder.';
   return 'Opens with the default app.';
 }
 
@@ -302,7 +340,13 @@ export function ToolDialog({
               <span className="field__label">Deleted earlier</span>
               <div className="item-restore">
                 {deleted.map((d) => (
-                  <button key={d.key} type="button" className="chip chip--button tone--gray" title="Add back" onClick={() => onRestore(d)}>
+                  <button
+                    key={d.key}
+                    type="button"
+                    className="chip chip--button tone--gray"
+                    title="Add back"
+                    onClick={() => onRestore(d)}
+                  >
                     <Plus size={12} /> {d.name}
                   </button>
                 ))}
@@ -372,7 +416,13 @@ function ToolForm({
       {restore}
       <div className="item-form__row">
         <Field label="Name">
-          <input className="input" data-autofocus value={v.name} placeholder="VS Code" onChange={(e) => setV({ ...v, name: e.target.value })} />
+          <input
+            className="input"
+            data-autofocus
+            value={v.name}
+            placeholder="VS Code"
+            onChange={(e) => setV({ ...v, name: e.target.value })}
+          />
         </Field>
         <Field label="Type">
           <Select
@@ -475,7 +525,9 @@ export function ServiceDialog({
           eyebrow={SERVICE_TYPES[service.type]}
           badge={
             service.environment !== 'other' && (
-              <span className={`badge tone--${ENVIRONMENT_TONE[service.environment]}`}>{ENVIRONMENT_LABELS[service.environment]}</span>
+              <span className={`badge tone--${ENVIRONMENT_TONE[service.environment]}`}>
+                {ENVIRONMENT_LABELS[service.environment]}
+              </span>
             )
           }
           title={service.name}
@@ -567,7 +619,12 @@ function ServiceForm({
       )}
       <div className="item-form__row">
         <Field label="Name">
-          <input className="input" value={v.name} placeholder="Supabase" onChange={(e) => setV({ ...v, name: e.target.value })} />
+          <input
+            className="input"
+            value={v.name}
+            placeholder="Supabase"
+            onChange={(e) => setV({ ...v, name: e.target.value })}
+          />
         </Field>
         <Field label="Type">
           <Select value={v.type} options={SERVICE_TYPES} onChange={(type) => setV({ ...v, type })} />
@@ -625,7 +682,12 @@ function ServiceForm({
         onVisible={(noteVisible) => setV({ ...v, noteVisible })}
       />
       <SecretWarning value={`${v.mcpId} ${v.url} ${v.note} ${v.name}`} />
-      <Footer submitLabel={service ? 'Save changes' : 'Add service'} busy={form.busy} disabled={!v.name.trim()} onCancel={onCancel} />
+      <Footer
+        submitLabel={service ? 'Save changes' : 'Add service'}
+        busy={form.busy}
+        disabled={!v.name.trim()}
+        onCancel={onCancel}
+      />
     </form>
   );
 }
@@ -670,7 +732,12 @@ export function LinkDialog({
           <CloseButton onClose={onClose} />
         </header>
         <Field label="Name">
-          <input className="input" value={v.name} placeholder="production, staging…" onChange={(e) => setV({ ...v, name: e.target.value })} />
+          <input
+            className="input"
+            value={v.name}
+            placeholder="production, staging…"
+            onChange={(e) => setV({ ...v, name: e.target.value })}
+          />
         </Field>
         <Field label="Link">
           <input
@@ -682,7 +749,12 @@ export function LinkDialog({
           />
         </Field>
         <SecretWarning value={`${v.name} ${v.url}`} />
-        <Footer submitLabel={link ? 'Save changes' : 'Add link'} busy={form.busy} disabled={!valid} onCancel={onClose} />
+        <Footer
+          submitLabel={link ? 'Save changes' : 'Add link'}
+          busy={form.busy}
+          disabled={!valid}
+          onCancel={onClose}
+        />
       </form>
     </ItemDialog>
   );
@@ -731,7 +803,13 @@ export function TextDialog({
           <CloseButton onClose={onClose} />
         </header>
         <Field label={label} hint={hint}>
-          <input className="input" data-autofocus value={value} placeholder={placeholder} onChange={(e) => setValue(e.target.value)} />
+          <input
+            className="input"
+            data-autofocus
+            value={value}
+            placeholder={placeholder}
+            onChange={(e) => setValue(e.target.value)}
+          />
         </Field>
         <SecretWarning value={value} />
         <Footer submitLabel="Save" busy={form.busy} disabled={!valid} onCancel={onClose} />

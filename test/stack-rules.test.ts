@@ -24,14 +24,19 @@ function project(files: Files): string {
     if (name.endsWith('/')) fs.mkdirSync(file, { recursive: true });
     else {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, typeof content === 'string' || Buffer.isBuffer(content) ? content : JSON.stringify(content));
+      fs.writeFileSync(
+        file,
+        typeof content === 'string' || Buffer.isBuffer(content) ? content : JSON.stringify(content),
+      );
     }
   }
   return dir;
 }
 
 const namesIn = (files: Files) => detectStack(project(files)).flatMap((s) => [s.label, ...s.details]);
-const pkg = (...deps: string[]) => ({ 'package.json': { dependencies: Object.fromEntries(deps.map((d) => [d, '^3.1.0'])) } });
+const pkg = (...deps: string[]) => ({
+  'package.json': { dependencies: Object.fromEntries(deps.map((d) => [d, '^3.1.0'])) },
+});
 
 const CASES: [expected: string, files: Files][] = [
   // Web: JS/TS
@@ -219,9 +224,12 @@ const CASES: [expected: string, files: Files][] = [
 ];
 
 describe('recognizes', () => {
-  it.each(CASES.map(([expected, files]) => [expected, Object.keys(files).join(' + '), files] as const))('%s from %s', (expected, _, files) => {
-    expect(namesIn(files)).toContain(expected);
-  });
+  it.each(CASES.map(([expected, files]) => [expected, Object.keys(files).join(' + '), files] as const))(
+    '%s from %s',
+    (expected, _, files) => {
+      expect(namesIn(files)).toContain(expected);
+    },
+  );
 });
 
 describe('is not fooled by look-alikes', () => {
@@ -233,7 +241,10 @@ describe('is not fooled by look-alikes', () => {
     ['C', { Makefile: 'test:\n\tgo test ./...', 'go.mod': '' }],
     ['C++', { Makefile: '', 'go.mod': '' }],
     ['C#', { 'Native.sln': '', 'Native/Native.vcxproj': '' }],
-    ['Flask', { 'pyproject.toml': '[project]\nname = "flask"\nkeywords = ["flask", "web"]\ndependencies = ["requests"]\n' }],
+    [
+      'Flask',
+      { 'pyproject.toml': '[project]\nname = "flask"\nkeywords = ["flask", "web"]\ndependencies = ["requests"]\n' },
+    ],
     ['Flask', { 'requirements.txt': '# flask\nrequests\n' }],
     ['Tailwind 4', { 'a.css': '/* @import "tailwindcss"; */ body {}' }],
     ['Tailwind 3', { 'tailwind.config.js': '', 'a.css': "@import 'tailwindcss';" }],
@@ -245,7 +256,10 @@ describe('is not fooled by look-alikes', () => {
     // Generated native projects of cross-platform frameworks
     ['Android', { ...pkg('expo'), 'android/build.gradle': '', 'android/app/src/main/AndroidManifest.xml': '' }],
     ['Gradle', { 'pubspec.yaml': '', 'android/app/build.gradle': '', 'android/build.gradle': '' }],
-    ['iOS / macOS', { 'apps/mobile/package.json': { dependencies: { 'react-native': '0.80' } }, 'apps/mobile/ios/': '' }],
+    [
+      'iOS / macOS',
+      { 'apps/mobile/package.json': { dependencies: { 'react-native': '0.80' } }, 'apps/mobile/ios/': '' },
+    ],
     ['C++', { 'pubspec.yaml': '', 'windows/CMakeLists.txt': '', 'windows/runner/main.cpp': '' }],
     ['.NET', { 'ProjectSettings/ProjectVersion.txt': '', 'Assembly-CSharp.csproj': '', 'Game.sln': '' }],
     ['C#', { 'Game.uproject': {}, 'Game.sln': '', 'Source/Build.csproj': '' }],
@@ -260,11 +274,14 @@ describe('is not fooled by look-alikes', () => {
     ['Vue', { 'nuxt.config.ts': '', 'pages/index.vue': '' }],
     ['Sanity', { 'sanity.config.ts': '', ...pkg('sanity') }],
   ];
-  it.each(NOT.map(([name, files]) => [name, Object.keys(files).join(' + '), files] as const))('no %s from %s', (name, _, files) => {
-    const names = namesIn(files);
-    expect(names).not.toContain(name);
-    if (!name.startsWith('Tailwind')) expect(names.map(technologyName)).not.toContain(name);
-  });
+  it.each(NOT.map(([name, files]) => [name, Object.keys(files).join(' + '), files] as const))(
+    'no %s from %s',
+    (name, _, files) => {
+      const names = namesIn(files);
+      expect(names).not.toContain(name);
+      if (!name.startsWith('Tailwind')) expect(names.map(technologyName)).not.toContain(name);
+    },
+  );
 
   it('survives broken files', () => {
     expect(() =>
@@ -317,7 +334,9 @@ describe('projects made of several parts', () => {
   it('finds the dev server and the icon there too', () => {
     const files = createProjectFiles(project(jobRadar));
     expect(detectTools(files, { editor: 'vscode' }).map((t) => t.target)).toEqual([files.dir, 'localhost:3000']);
-    expect(path.relative(fs.realpathSync(files.dir), findProjectIcon(files)!)).toBe(path.join('web', 'public', 'logo.png'));
+    expect(path.relative(fs.realpathSync(files.dir), findProjectIcon(files)!)).toBe(
+      path.join('web', 'public', 'logo.png'),
+    );
   });
 
   it('keeps every app of a monorepo and drops the bare root package.json', () => {
@@ -366,7 +385,9 @@ describe('project files', () => {
   });
 
   it('matches names by pattern in one folder only', () => {
-    const files = createProjectFiles(project({ 'next.config.ts': '', 'nextXconfig.ts': '', 'web/next.config.js': '', 'a+b.c': '' }));
+    const files = createProjectFiles(
+      project({ 'next.config.ts': '', 'nextXconfig.ts': '', 'web/next.config.js': '', 'a+b.c': '' }),
+    );
     expect(files.glob('next.config.*')).toEqual(['next.config.ts']);
     expect(files.glob('web/next.*')).toEqual(['web/next.config.js']);
     expect(files.glob('a+b.*')).toEqual(['a+b.c']);

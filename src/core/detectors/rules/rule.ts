@@ -61,7 +61,9 @@ export const extension = (...extensions: string[]): Check => {
 export const contains =
   (patterns: string[], re: RegExp, maxBytes?: number): Check =>
   (f) =>
-    patterns.some((p) => (p.includes('*') ? f.glob(p) : [p]).some((name) => f.has(name) && re.test(f.text(name, maxBytes) ?? '')));
+    patterns.some((p) =>
+      (p.includes('*') ? f.glob(p) : [p]).some((name) => f.has(name) && re.test(f.text(name, maxBytes) ?? '')),
+    );
 
 /** A manifest.json with all of these fields. Extensions of many apps use that name. */
 export const manifest =

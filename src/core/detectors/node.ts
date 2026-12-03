@@ -42,7 +42,16 @@ const IMPLIED: Record<string, string> = {
 };
 
 /** These run on Vite anyway. */
-const VITE_INSIDE = new Set(['Astro', 'SvelteKit', 'Nuxt', 'Remix', 'React Router', 'TanStack Start', 'SolidStart', 'Qwik']);
+const VITE_INSIDE = new Set([
+  'Astro',
+  'SvelteKit',
+  'Nuxt',
+  'Remix',
+  'React Router',
+  'TanStack Start',
+  'SolidStart',
+  'Qwik',
+]);
 
 export const nodeDetector: StackDetector = {
   id: 'node',

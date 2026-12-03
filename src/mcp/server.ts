@@ -4,7 +4,13 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { ProjectReader } from '../core/reader';
 import { noteTitle, noteToMarkdown } from '../shared/notes';
-import { MCP_SERVER_NAME, STATUSES, type ProjectDetail, type ProjectSummary, type StackCategory } from '../shared/types';
+import {
+  MCP_SERVER_NAME,
+  STATUSES,
+  type ProjectDetail,
+  type ProjectSummary,
+  type StackCategory,
+} from '../shared/types';
 
 export const SERVER_NAME = MCP_SERVER_NAME;
 
@@ -13,7 +19,7 @@ export const TOOL_DESCRIPTIONS = {
     "List all of the user's projects tracked in Projectory: local code projects found on disk and ideas without a folder. " +
     'For each: id, name, status (active, idea, paused, shipped, abandoned), one-line description, tech stack, last activity, folder path ' +
     'and the folder group the user keeps it in (e.g. "Personal", "Work"). ' +
-    "Use it when the user asks about their projects in general (\"what am I working on\", \"which projects are paused\", \"what did I touch last week\"), " +
+    'Use it when the user asks about their projects in general ("what am I working on", "which projects are paused", "what did I touch last week"), ' +
     'or when you need the exact name or id of a project before calling get_project.',
   get_project:
     'Get the full card of ONE project: status, folder path, tech stack and libraries (with the subfolder each part lives in), ' +
@@ -26,20 +32,22 @@ export const TOOL_DESCRIPTIONS = {
   search:
     "Full-text search across ALL projects: names, descriptions, stacks, links, folder groups, local tools, services (name, note, MCP id, link), the user's notes and README files. " +
     'Use it when the user asks which project uses or mentions something ("which projects use Supabase?", "where did I write about the launch?", "what has a Stripe integration?"), ' +
-    "or when it is unclear which project a question is about. Returns matching projects with snippets; then call get_project for details.",
+    'or when it is unclear which project a question is about. Returns matching projects with snippets; then call get_project for details.',
 } as const;
 
 export type ReaderFactory = () => { reader: ProjectReader; close: () => void } | null;
 
-const NO_DATA =
-  'Projectory has no data yet. Ask the user to open the Projectory app and add their project folders.';
+const NO_DATA = 'Projectory has no data yet. Ask the user to open the Projectory app and add their project folders.';
 
 function text(value: unknown) {
-  return { content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] };
+  return {
+    content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
+  };
 }
 
 const MAIN_STACK: StackCategory[] = ['platform', 'library', 'data'];
-const stackOf = (p: ProjectSummary, ...categories: StackCategory[]) => p.stack.filter((s) => categories.includes(s.category));
+const stackOf = (p: ProjectSummary, ...categories: StackCategory[]) =>
+  p.stack.filter((s) => categories.includes(s.category));
 const namesOf = (p: ProjectSummary, category: StackCategory) => {
   const names = stackOf(p, category).flatMap((s) => [s.label, ...s.details]);
   return names.length ? names : undefined;
@@ -51,7 +59,10 @@ function brief(p: ProjectSummary) {
     name: p.name,
     status: p.status,
     description: p.description || undefined,
-    stack: stackOf(p, ...MAIN_STACK).map((s) => [s.label, ...s.details].join(', ')).join('; ') || undefined,
+    stack:
+      stackOf(p, ...MAIN_STACK)
+        .map((s) => [s.label, ...s.details].join(', '))
+        .join('; ') || undefined,
     last_activity: p.activity?.lastActivity ?? undefined,
     path: p.path ?? undefined,
     group: p.folderGroup ?? undefined,
@@ -166,7 +177,10 @@ export function createMcpServer(openReader: ReaderFactory, version = '0.0.0'): M
         const { project: found, candidates } = reader.resolve(project);
         if (!found) {
           return candidates.length
-            ? { error: `Several projects match "${project}". Call get_project again with one of these ids.`, candidates: candidates.map((c) => ({ id: c.id, name: c.name, status: c.status })) }
+            ? {
+                error: `Several projects match "${project}". Call get_project again with one of these ids.`,
+                candidates: candidates.map((c) => ({ id: c.id, name: c.name, status: c.status })),
+              }
             : `No project matches "${project}". Call list_projects to see all names.`;
         }
         const detail = await reader.getDetail(found.id);

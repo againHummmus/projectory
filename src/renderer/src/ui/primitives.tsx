@@ -42,15 +42,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { label: string; size?: 'sm' | 'md' }>(
-  function IconButton({ label, size = 'md', className = '', children, ...rest }, ref) {
-    return (
-      <button ref={ref} className={`icon-btn icon-btn--${size} ${className}`} aria-label={label} title={label} {...rest}>
-        {children}
-      </button>
-    );
-  },
-);
+export const IconButton = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & { label: string; size?: 'sm' | 'md' }
+>(function IconButton({ label, size = 'md', className = '', children, ...rest }, ref) {
+  return (
+    <button ref={ref} className={`icon-btn icon-btn--${size} ${className}`} aria-label={label} title={label} {...rest}>
+      {children}
+    </button>
+  );
+});
 
 export function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="kbd">{children}</kbd>;
@@ -121,7 +122,15 @@ export function Loading() {
   );
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -198,7 +207,15 @@ export function IconToggle<T extends string>({
   );
 }
 
-export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -217,7 +234,15 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
 }
 
 /** One-click copy with a check-mark confirmation and a toast. */
-export function CopyButton({ value, label = 'Copy', toast = 'Copied' }: { value: string; label?: string; toast?: string }) {
+export function CopyButton({
+  value,
+  label = 'Copy',
+  toast = 'Copied',
+}: {
+  value: string;
+  label?: string;
+  toast?: string;
+}) {
   const [done, setDone] = useState(false);
   const { show } = useToast();
   useEffect(() => {
@@ -257,31 +282,30 @@ export function SecretWarning({ value }: { value: string }) {
 }
 
 /** Textarea that grows with its content. */
-export const AutoTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function AutoTextarea(
-  { className = '', value, ...rest },
-  forwarded,
-) {
-  const inner = useRef<HTMLTextAreaElement | null>(null);
-  useLayoutEffect(() => {
-    const el = inner.current;
-    if (!el) return;
-    el.style.height = '0px';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-  return (
-    <textarea
-      ref={(el) => {
-        inner.current = el;
-        if (typeof forwarded === 'function') forwarded(el);
-        else if (forwarded) forwarded.current = el;
-      }}
-      className={`textarea ${className}`}
-      value={value}
-      rows={1}
-      {...rest}
-    />
-  );
-});
+export const AutoTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  function AutoTextarea({ className = '', value, ...rest }, forwarded) {
+    const inner = useRef<HTMLTextAreaElement | null>(null);
+    useLayoutEffect(() => {
+      const el = inner.current;
+      if (!el) return;
+      el.style.height = '0px';
+      el.style.height = `${el.scrollHeight}px`;
+    }, [value]);
+    return (
+      <textarea
+        ref={(el) => {
+          inner.current = el;
+          if (typeof forwarded === 'function') forwarded(el);
+          else if (forwarded) forwarded.current = el;
+        }}
+        className={`textarea ${className}`}
+        value={value}
+        rows={1}
+        {...rest}
+      />
+    );
+  },
+);
 
 /**
  * Text that turns into an input on click, saves on blur/Enter, cancels on Escape.

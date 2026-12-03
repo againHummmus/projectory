@@ -25,10 +25,19 @@ function fadeOut(el: HTMLElement | null) {
   return () => {
     const { left, top, width } = el.getBoundingClientRect();
     const fixed = getComputedStyle(el).position === 'fixed';
-    const scrolled = [el, ...el.querySelectorAll('*')].filter((e) => e.scrollTop > 0).map((e) => [e, e.scrollTop] as const);
+    const scrolled = [el, ...el.querySelectorAll('*')]
+      .filter((e) => e.scrollTop > 0)
+      .map((e) => [e, e.scrollTop] as const);
     queueMicrotask(() => {
       if (el.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches) return; // StrictMode only pretends
-      if (!fixed) Object.assign(el.style, { position: 'fixed', left: `${left}px`, top: `${top}px`, width: `${width}px`, zIndex: '60' });
+      if (!fixed)
+        Object.assign(el.style, {
+          position: 'fixed',
+          left: `${left}px`,
+          top: `${top}px`,
+          width: `${width}px`,
+          zIndex: '60',
+        });
       el.classList.add('leaving');
       el.inert = true;
       document.body.append(el);
@@ -128,7 +137,8 @@ function useFloating(open: boolean, close: () => void, align: Align, preferred: 
     const above = r.top - height - GAP;
     const below = r.bottom + GAP;
     const fitsBelow = below + height <= window.innerHeight - EDGE;
-    const placement: Placement = preferred === 'top' ? (above >= EDGE ? 'top' : 'bottom') : fitsBelow || above < EDGE ? 'bottom' : 'top';
+    const placement: Placement =
+      preferred === 'top' ? (above >= EDGE ? 'top' : 'bottom') : fitsBelow || above < EDGE ? 'bottom' : 'top';
     setPos({ top: placement === 'top' ? above : below, left, placement, tail: center - left });
   }, [open, align, preferred, content]);
 
@@ -137,7 +147,8 @@ function useFloating(open: boolean, close: () => void, align: Align, preferred: 
     const inside = (t: EventTarget | null) =>
       t instanceof Node && (!!panel.current?.contains(t) || !!anchor.current?.contains(t));
     const onDown = (e: Event) => !inside(e.target) && closeRef.current();
-    const onScroll = (e: Event) => !(e.target instanceof Node && panel.current?.contains(e.target)) && closeRef.current();
+    const onScroll = (e: Event) =>
+      !(e.target instanceof Node && panel.current?.contains(e.target)) && closeRef.current();
     const onResize = () => closeRef.current();
     window.addEventListener('mousedown', onDown);
     window.addEventListener('scroll', onScroll, true);
@@ -212,8 +223,7 @@ export function Menu({
               else if (e.key === 'ArrowUp') setActive((a) => (a <= 0 ? items.length : a) - 1);
               else if (e.key === 'Enter' || e.key === ' ') {
                 if (active >= 0) choose(active);
-              }
-              else if (e.key === 'Escape' || e.key === 'Tab') {
+              } else if (e.key === 'Escape' || e.key === 'Tab') {
                 setOpen(false);
                 anchor.current?.focus();
               } else return;
@@ -352,9 +362,15 @@ export function Dialog({
 
 /** Promise-based confirm used for destructive actions. */
 export function useConfirm() {
-  const [state, setState] = useState<{ title: string; text: string; action: string; resolve: (v: boolean) => void } | null>(null);
+  const [state, setState] = useState<{
+    title: string;
+    text: string;
+    action: string;
+    resolve: (v: boolean) => void;
+  } | null>(null);
   const confirm = useCallback(
-    (title: string, text: string, action = 'Delete') => new Promise<boolean>((resolve) => setState({ title, text, action, resolve })),
+    (title: string, text: string, action = 'Delete') =>
+      new Promise<boolean>((resolve) => setState({ title, text, action, resolve })),
     [],
   );
   const close = (v: boolean) => {

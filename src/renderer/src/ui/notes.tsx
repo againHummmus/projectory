@@ -51,7 +51,12 @@ function TabFrame({
   return (
     <div className={`note-tab ${className}`} style={{ left: x, width, zIndex }}>
       <NoteTabShape index={index} />
-      <button type="button" className="note-tab__title" style={{ padding, clipPath: `path("${curve}Z")` }} {...button} />
+      <button
+        type="button"
+        className="note-tab__title"
+        style={{ padding, clipPath: `path("${curve}Z")` }}
+        {...button}
+      />
       {children}
     </div>
   );
@@ -173,7 +178,9 @@ export function Notes({
   confirm: (title: string, text: string, action?: string) => Promise<boolean>;
 }) {
   // After the first render the tabs live here: reloading them from the database while typing would lose text.
-  const [tabs, setTabs] = useState<Tab[]>(() => (notes.length ? notes.map((n) => ({ key: n.id, body: n.body, visible: n.visible !== false })) : [newTab()]));
+  const [tabs, setTabs] = useState<Tab[]>(() =>
+    notes.length ? notes.map((n) => ({ key: n.id, body: n.body, visible: n.visible !== false })) : [newTab()],
+  );
   const [activeKey, setActiveKey] = useState(tabs[0].key);
   const { save, setVisible, remove } = useNoteSaver(projectId, notes);
   const active = tabs.find((t) => t.key === activeKey) ?? tabs[0];
@@ -184,7 +191,8 @@ export function Notes({
     setActiveKey(tab.key);
   };
 
-  const patch = (key: string, change: Partial<Tab>) => setTabs((list) => list.map((t) => (t.key === key ? { ...t, ...change } : t)));
+  const patch = (key: string, change: Partial<Tab>) =>
+    setTabs((list) => list.map((t) => (t.key === key ? { ...t, ...change } : t)));
 
   const changeVisible = async (key: string, visible: boolean) => {
     patch(key, { visible });
@@ -225,7 +233,12 @@ export function Notes({
                 }}
               >
                 {(title || tabs.length > 1) && (
-                  <button type="button" className="note-tab__close" aria-label={`Delete note ${title}`} onClick={() => void close(tab)}>
+                  <button
+                    type="button"
+                    className="note-tab__close"
+                    aria-label={`Delete note ${title}`}
+                    onClick={() => void close(tab)}
+                  >
                     <X size={12} />
                   </button>
                 )}
@@ -415,7 +428,9 @@ function Toolbar({ editor, children }: { editor: Editor; children: ReactNode }) 
             const href = normalizeUrl(v);
             if (!href) chain().extendMarkRange('link').unsetLink().run();
             else if (editor.state.selection.empty && !state.link) {
-              chain().insertContent({ type: 'text', text: v.trim(), marks: [{ type: 'link', attrs: { href } }] }).run();
+              chain()
+                .insertContent({ type: 'text', text: v.trim(), marks: [{ type: 'link', attrs: { href } }] })
+                .run();
             } else chain().extendMarkRange('link').setLink({ href }).run();
             return true;
           }}

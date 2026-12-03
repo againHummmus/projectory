@@ -37,7 +37,15 @@ import { api, bridge, errorMessage } from '../lib/bridge';
 import { plural, relativeTime } from '../lib/format';
 import { useShortcuts } from '../lib/hooks';
 import { WaveDivider } from '../ui/graphics';
-import { ENVIRONMENT_TONE, LinkDialog, SERVICE_TONE, ServiceDialog, TextDialog, TOOL_TONE, ToolDialog } from '../ui/item-dialogs';
+import {
+  ENVIRONMENT_TONE,
+  LinkDialog,
+  SERVICE_TONE,
+  ServiceDialog,
+  TextDialog,
+  TOOL_TONE,
+  ToolDialog,
+} from '../ui/item-dialogs';
 import { useLinkPreview } from '../ui/link';
 import { Notes } from '../ui/notes';
 import { Menu, Popover, useConfirm, useToast } from '../ui/overlay';
@@ -49,7 +57,15 @@ import { StackChips } from '../ui/stack';
 type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<boolean>;
 type Confirm = (title: string, text: string, action?: string) => Promise<boolean>;
 
-export function ProjectCard({ id, onBack, onOpenEditor }: { id: string; onBack: () => void; onOpenEditor: (id: string) => void }) {
+export function ProjectCard({
+  id,
+  onBack,
+  onOpenEditor,
+}: {
+  id: string;
+  onBack: () => void;
+  onOpenEditor: (id: string) => void;
+}) {
   const [detail, setDetail] = useState<ProjectDetail | null | undefined>(undefined);
   const { show } = useToast();
   const { confirm, element: confirmElement } = useConfirm();
@@ -113,10 +129,14 @@ export function ProjectCard({ id, onBack, onOpenEditor }: { id: string; onBack: 
           <div className="banner tone--orange">
             <FolderX size={16} />
             <div className="banner__text">
-              <strong>Folder not found.</strong> It was moved, renamed or deleted: <span className="mono">{p.path}</span>
+              <strong>Folder not found.</strong> It was moved, renamed or deleted:{' '}
+              <span className="mono">{p.path}</span>
             </div>
             <Button onClick={relink}>Choose new location</Button>
-            <Button variant="ghost" onClick={() => void run(() => api.unlinkProject(id), 'This project now has no folder')}>
+            <Button
+              variant="ghost"
+              onClick={() => void run(() => api.unlinkProject(id), 'This project now has no folder')}
+            >
               Keep without a folder
             </Button>
           </div>
@@ -153,72 +173,65 @@ function TopBar({
       <div className="project-bar__inner">
         <BackLink onClick={onBack} />
         <div className="project-bar__actions">
-            <Menu
-              align="end"
-              items={STATUSES.map((s) => ({
-                label: STATUS_LABELS[s],
-                icon: <StatusDot status={s} />,
-                selected: s === p.status,
-                hint: s === p.status ? <Check size={14} /> : undefined,
-                onSelect: () => void update({ status: s }),
-              }))}
-              trigger={(t) => (
-                <button className="status-select" aria-label={`Status: ${STATUS_LABELS[p.status]}`} {...t}>
-                  <StatusDot status={p.status} />
-                  {STATUS_LABELS[p.status]}
-                  <ChevronDown size={13} />
-                </button>
-              )}
-            />
-            <Menu
-              align="end"
-              items={[
-                {
-                  label: p.folderState === 'none' ? 'Link folder' : 'Choose another folder',
-                  icon: <FolderOpen size={14} />,
-                  onSelect: onRelink,
+          <Menu
+            align="end"
+            items={STATUSES.map((s) => ({
+              label: STATUS_LABELS[s],
+              icon: <StatusDot status={s} />,
+              selected: s === p.status,
+              hint: s === p.status ? <Check size={14} /> : undefined,
+              onSelect: () => void update({ status: s }),
+            }))}
+            trigger={(t) => (
+              <button className="status-select" aria-label={`Status: ${STATUS_LABELS[p.status]}`} {...t}>
+                <StatusDot status={p.status} />
+                {STATUS_LABELS[p.status]}
+                <ChevronDown size={13} />
+              </button>
+            )}
+          />
+          <Menu
+            align="end"
+            items={[
+              {
+                label: p.folderState === 'none' ? 'Link folder' : 'Choose another folder',
+                icon: <FolderOpen size={14} />,
+                onSelect: onRelink,
+              },
+              ...(p.folderState === 'none'
+                ? []
+                : [
+                    {
+                      label: 'Unlink folder',
+                      icon: <Unlink size={14} />,
+                      onSelect: () => void run(() => api.unlinkProject(p.id), 'Folder unlinked'),
+                    },
+                  ]),
+              {
+                label: 'Delete project',
+                icon: <Trash2 size={14} />,
+                danger: true,
+                onSelect: async () => {
+                  const text =
+                    'The card, its links, tools, services and notes will be deleted. The folder on disk stays untouched.';
+                  if (!(await confirm(`Delete “${p.name}”?`, text))) return;
+                  if (await run(() => api.deleteProject(p.id), 'Project deleted')) onBack();
                 },
-                ...(p.folderState === 'none'
-                  ? []
-                  : [
-                      {
-                        label: 'Unlink folder',
-                        icon: <Unlink size={14} />,
-                        onSelect: () => void run(() => api.unlinkProject(p.id), 'Folder unlinked'),
-                      },
-                    ]),
-                {
-                  label: 'Delete project',
-                  icon: <Trash2 size={14} />,
-                  danger: true,
-                  onSelect: async () => {
-                    const text = 'The card, its links, tools, services and notes will be deleted. The folder on disk stays untouched.';
-                    if (!(await confirm(`Delete “${p.name}”?`, text))) return;
-                    if (await run(() => api.deleteProject(p.id), 'Project deleted')) onBack();
-                  },
-                },
-              ]}
-              trigger={(t) => (
-                <IconButton label="More" size="sm" {...t}>
-                  <MoreHorizontal size={16} />
-                </IconButton>
-              )}
-            />
+              },
+            ]}
+            trigger={(t) => (
+              <IconButton label="More" size="sm" {...t}>
+                <MoreHorizontal size={16} />
+              </IconButton>
+            )}
+          />
         </div>
       </div>
     </div>
   );
 }
 
-function Hero({
-  project: p,
-  run,
-  confirm,
-}: {
-  project: ProjectDetail;
-  run: Runner;
-  confirm: Confirm;
-}) {
+function Hero({ project: p, run, confirm }: { project: ProjectDetail; run: Runner; confirm: Confirm }) {
   const [editingStack, setEditingStack] = useState(false);
   const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(p.id, patch));
   const manual = p.stack[0]?.id === 'manual';
@@ -296,7 +309,12 @@ function Links({ project: p, run, confirm }: { project: ProjectDetail; run: Runn
               ↗
             </span>
           </button>
-          <button className="app-link__edit" aria-label={`Edit link ${l.name}`} title="Edit link" onClick={() => setEditing(l)}>
+          <button
+            className="app-link__edit"
+            aria-label={`Edit link ${l.name}`}
+            title="Edit link"
+            onClick={() => setEditing(l)}
+          >
             <Pencil size={12} />
           </button>
         </span>
@@ -314,7 +332,8 @@ function Links({ project: p, run, confirm }: { project: ProjectDetail; run: Runn
           onDelete={async () => {
             if (!link) return;
             close();
-            if (await confirm(`Delete link “${link.name}”?`, link.url)) await run(() => api.deleteLink(link.id), 'Link deleted');
+            if (await confirm(`Delete link “${link.name}”?`, link.url))
+              await run(() => api.deleteLink(link.id), 'Link deleted');
           }}
         />
       )}
@@ -336,7 +355,17 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   );
 }
 
-function EmptyRow({ icon: Icon, title, text, actions }: { icon: LucideIcon; title: string; text: string; actions: ReactNode }) {
+function EmptyRow({
+  icon: Icon,
+  title,
+  text,
+  actions,
+}: {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  actions: ReactNode;
+}) {
   return (
     <div className="empty-row">
       <span className="empty-icon">
@@ -405,13 +434,25 @@ function AddCard({ label, onClick }: { label: string; onClick: () => void }) {
 
 // ---------- Local tools ----------
 
-function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail; run: Runner; confirm: Confirm; onRelink: () => void }) {
+function Tools({
+  project: p,
+  run,
+  confirm,
+  onRelink,
+}: {
+  project: ProjectDetail;
+  run: Runner;
+  confirm: Confirm;
+  onRelink: () => void;
+}) {
   // Remembered by key as well: editing a detected tool stores it under a new id.
   const [open, setOpen] = useState<{ id: string; key: string | null } | 'new' | null>(null);
   const [deleted, setDeleted] = useState<DetectedTool[]>([]);
   const { show } = useToast();
   const tool =
-    open && open !== 'new' ? p.tools.find((t) => t.id === open.id || (open.key !== null && t.detectedKey === open.key)) : undefined;
+    open && open !== 'new'
+      ? p.tools.find((t) => t.id === open.id || (open.key !== null && t.detectedKey === open.key))
+      : undefined;
   const close = () => setOpen(null);
 
   const openTool = async (t: ProjectTool) => {
@@ -429,7 +470,9 @@ function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail;
     close();
     const key = t.detectedKey;
     const lost = key && t.stored ? ' Your changes to it will be lost.' : '';
-    const text = key ? `Nothing changes on disk. You can add it back in “Add tool”.${lost}` : 'Only the entry is deleted, nothing changes on disk.';
+    const text = key
+      ? `Nothing changes on disk. You can add it back in “Add tool”.${lost}`
+      : 'Only the entry is deleted, nothing changes on disk.';
     if (!(await confirm(`Delete tool “${t.name}”?`, text))) return;
     await run(() => (key ? api.deleteDetectedTool(p.id, key) : api.deleteTool(t.id)), 'Tool deleted');
   };
@@ -437,7 +480,8 @@ function Tools({ project: p, run, confirm, onRelink }: { project: ProjectDetail;
   const reset = async (t: ProjectTool) => {
     close();
     const text = 'Its name, path and note go back to what the app finds on disk.';
-    if (await confirm(`Discard changes to “${t.name}”?`, text, 'Discard')) await run(() => api.deleteTool(t.id), 'Changes discarded');
+    if (await confirm(`Discard changes to “${t.name}”?`, text, 'Discard'))
+      await run(() => api.deleteTool(t.id), 'Changes discarded');
   };
 
   const restore = async (t: DetectedTool) => {
@@ -615,7 +659,12 @@ function Activity({ project: p, run, onRelink }: { project: ProjectDetail; run: 
                 onSelect: () => setBranch(b),
               }))}
               trigger={(t) => (
-                <button className="git-chip" title="Show commits of another branch" disabled={!git.branches.length} {...t}>
+                <button
+                  className="git-chip"
+                  title="Show commits of another branch"
+                  disabled={!git.branches.length}
+                  {...t}
+                >
                   <GitBranch size={14} />
                   <span className="git-chip__label">{shown}</span>
                   <ChevronDown size={12} />
@@ -696,7 +745,9 @@ const CHANGE_LABEL: Record<GitChangeKind, string> = {
 
 function Uncommitted({ git }: { git: GitInfo }) {
   const unpushed = git.ahead ? `${git.ahead} unpushed ${plural(git.ahead, 'commit', 'commits')}` : null;
-  const label = git.changedFiles ? `${git.changedFiles} ${plural(git.changedFiles, 'change', 'changes')} uncommitted` : unpushed;
+  const label = git.changedFiles
+    ? `${git.changedFiles} ${plural(git.changedFiles, 'change', 'changes')} uncommitted`
+    : unpushed;
   const hidden = git.changedFiles - git.changes.length;
   return (
     <Popover

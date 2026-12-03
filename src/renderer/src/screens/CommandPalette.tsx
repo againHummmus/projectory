@@ -56,14 +56,27 @@ export function CommandPalette({
     const projectItems = projects
       .map((p) => {
         const folder = p.path?.split(/[\\/]/).pop() ?? '';
-        const score = q ? Math.max(fuzzyScore(q, p.name) ?? -1, (fuzzyScore(q, folder) ?? -1) - 50, p.keywords.includes(q.toLowerCase()) ? 50 : -1) : 0;
+        const score = q
+          ? Math.max(
+              fuzzyScore(q, p.name) ?? -1,
+              (fuzzyScore(q, folder) ?? -1) - 50,
+              p.keywords.includes(q.toLowerCase()) ? 50 : -1,
+            )
+          : 0;
         return { p, score };
       })
       .filter((x) => x.score >= 0)
-      .sort((a, b) => b.score - a.score || (a.p.status === 'abandoned' ? 1 : 0) - (b.p.status === 'abandoned' ? 1 : 0) || recent(b.p).localeCompare(recent(a.p)))
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          (a.p.status === 'abandoned' ? 1 : 0) - (b.p.status === 'abandoned' ? 1 : 0) ||
+          recent(b.p).localeCompare(recent(a.p)),
+      )
       .slice(0, 8)
       .map((x): Item => ({ kind: 'project', project: x.p }));
-    const cmdItems = cmds.filter((c) => !q || fuzzyScore(q, c.label) !== null).map((c): Item => ({ kind: 'command', command: c }));
+    const cmdItems = cmds
+      .filter((c) => !q || fuzzyScore(q, c.label) !== null)
+      .map((c): Item => ({ kind: 'command', command: c }));
     return [...projectItems, ...cmdItems];
   }, [query, projects, cmds]);
 

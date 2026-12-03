@@ -26,4 +26,3 @@ export function useLinkPreview(url: string | null | undefined): LinkPreview | nu
   }, [url]);
   return value;
 }
-

@@ -9,7 +9,8 @@ export const jvmDetector: StackDetector = {
     if (!gradle.length && !maven) return null;
 
     const build = [...gradle, ...(maven ? ['pom.xml'] : [])].map((f) => files.text(f) ?? '').join('\n');
-    const hasKotlin = files.find(/\.kt$/).length > 0 || /kotlin\(\s*["']|org\.jetbrains\.kotlin|kotlin-android/i.test(build);
+    const hasKotlin =
+      files.find(/\.kt$/).length > 0 || /kotlin\(\s*["']|org\.jetbrains\.kotlin|kotlin-android/i.test(build);
     const hasJava = files.find(/\.java$/).length > 0;
     const [label, ...details] = [...(hasKotlin ? ['Kotlin'] : []), ...(hasJava || !hasKotlin ? ['Java'] : [])];
     if (/spring-boot|org\.springframework\.boot/.test(build)) details.push('Spring Boot');

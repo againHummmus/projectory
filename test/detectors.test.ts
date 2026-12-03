@@ -18,19 +18,35 @@ describe('stack detectors', () => {
       {
         id: 'node',
         label: 'React 19',
-        details: ['shadcn/ui', 'Tailwind 4', 'TanStack Query', 'React Router', 'Zustand', 'Motion', 'Vite', 'TypeScript'],
+        details: [
+          'shadcn/ui',
+          'Tailwind 4',
+          'TanStack Query',
+          'React Router',
+          'Zustand',
+          'Motion',
+          'Vite',
+          'TypeScript',
+        ],
         category: 'platform',
       },
     ]);
   });
 
   it('detects Astro', () => {
-    expect(detectStack(fx('astro-site'))).toEqual([{ id: 'node', label: 'Astro 5', details: [], category: 'platform' }]);
+    expect(detectStack(fx('astro-site'))).toEqual([
+      { id: 'node', label: 'Astro 5', details: [], category: 'platform' },
+    ]);
   });
 
   it('detects Expo and hides the generic Node result', () => {
     expect(detectStack(fx('expo-app'))).toEqual([
-      { id: 'expo', label: 'Expo SDK 52', details: ['React Native 0.76', 'Expo Router', 'TypeScript'], category: 'platform' },
+      {
+        id: 'expo',
+        label: 'Expo SDK 52',
+        details: ['React Native 0.76', 'Expo Router', 'TypeScript'],
+        category: 'platform',
+      },
     ]);
   });
 

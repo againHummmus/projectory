@@ -77,7 +77,10 @@ const MIGRATIONS: Migration[] = [
       ['link_database', 'Database'],
       ['link_tracker', 'Tracker'],
     ] as const;
-    const rows = db.prepare('SELECT id, link_design, link_database, link_tracker FROM projects').all() as Record<string, string>[];
+    const rows = db.prepare('SELECT id, link_design, link_database, link_tracker FROM projects').all() as Record<
+      string,
+      string
+    >[];
     const nextPos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM services WHERE project_id = ?');
     const insert = db.prepare(
       `INSERT INTO services (id, project_id, name, url, mcp_id, purpose, position, created_at, updated_at)
@@ -142,7 +145,10 @@ const MIGRATIONS: Migration[] = [
     const addLink = db.prepare(
       "INSERT INTO links (id, project_id, name, url, position, created_at, updated_at) VALUES (?, ?, 'production', ?, 0, ?, ?)",
     );
-    const projects = db.prepare("SELECT id, link_prod FROM projects WHERE TRIM(link_prod) <> ''").all() as Record<string, string>[];
+    const projects = db.prepare("SELECT id, link_prod FROM projects WHERE TRIM(link_prod) <> ''").all() as Record<
+      string,
+      string
+    >[];
     for (const p of projects) addLink.run(randomUUID(), p.id, p.link_prod.trim(), ts, ts);
     db.exec('ALTER TABLE projects DROP COLUMN link_prod');
 

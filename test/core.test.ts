@@ -35,9 +35,19 @@ const service = (v: Partial<ServiceInput>): ServiceInput => ({
   noteVisible: true,
   ...v,
 });
-const tool = (v: Partial<ToolInput>): ToolInput => ({ name: '', type: 'other', target: '', note: '', noteVisible: true, ...v });
+const tool = (v: Partial<ToolInput>): ToolInput => ({
+  name: '',
+  type: 'other',
+  target: '',
+  note: '',
+  noteVisible: true,
+  ...v,
+});
 const noteBody = (...paragraphs: string[]) =>
-  JSON.stringify({ type: 'doc', content: paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) });
+  JSON.stringify({
+    type: 'doc',
+    content: paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
+  });
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'projectory-'));
 const noActivity = async () => ({ hasGit: false, branch: null, changedFiles: 0, lastActivity: null });
 
@@ -46,7 +56,16 @@ describe('scanner', () => {
     const found: string[] = [];
     for await (const p of scanForProjects([FIXTURES])) found.push(path.basename(p));
     expect(found.sort()).toEqual(
-      ['astro-site', 'expo-app', 'flutter-app', 'next-app', 'plain-node', 'rn-bare', 'unity-game', 'vite-shadcn'].sort(),
+      [
+        'astro-site',
+        'expo-app',
+        'flutter-app',
+        'next-app',
+        'plain-node',
+        'rn-bare',
+        'unity-game',
+        'vite-shadcn',
+      ].sort(),
     );
   });
 
@@ -70,8 +89,16 @@ describe('scanner', () => {
       fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
       fs.writeFileSync(path.join(tmp, rel), '');
     };
-    for (const f of ['godot/project.godot', 'unreal/My Game.uproject', 'net/App.sln', 'java/pom.xml', 'unity/ProjectSettings/ProjectVersion.txt']) write(f);
-    for (const f of ['art/chair.blend', 'texts/AGENTS.md', 'notes/README.md', 'half/ProjectSettings/other.txt']) write(f);
+    for (const f of [
+      'godot/project.godot',
+      'unreal/My Game.uproject',
+      'net/App.sln',
+      'java/pom.xml',
+      'unity/ProjectSettings/ProjectVersion.txt',
+    ])
+      write(f);
+    for (const f of ['art/chair.blend', 'texts/AGENTS.md', 'notes/README.md', 'half/ProjectSettings/other.txt'])
+      write(f);
     const found: string[] = [];
     for await (const p of scanForProjects([tmp])) found.push(path.relative(tmp, p));
     expect(found.sort()).toEqual(['godot', 'java', 'net', 'unity', 'unreal']);
@@ -112,7 +139,11 @@ describe('store', () => {
 
   it('updates fields, empty overrides fall back to auto', () => {
     const p = store.createProject({ path: path.join(FIXTURES, 'next-app') });
-    store.updateProject(p.id, { name: 'Glisk', manualStack: ['Expo', ' Expo ', '', 'Supabase'], repoUrl: ' github.com/me/glisk ' });
+    store.updateProject(p.id, {
+      name: 'Glisk',
+      manualStack: ['Expo', ' Expo ', '', 'Supabase'],
+      repoUrl: ' github.com/me/glisk ',
+    });
     let r = store.getProject(p.id)!;
     expect(r.name).toBe('Glisk');
     expect(r.manualStack).toEqual(['Expo', 'Supabase']);
@@ -168,7 +199,15 @@ describe('reader', () => {
     store = new Store(openDatabase(':memory:'));
     reader = new ProjectReader(store, noActivity);
     const glisk = store.createProject({ path: path.join(FIXTURES, 'next-app') });
-    store.addService(glisk.id, service({ name: 'Supabase', url: 'https://supabase.com/dashboard/project/qwerty', mcpId: 'qwertyuiop', note: 'Main database and auth' }));
+    store.addService(
+      glisk.id,
+      service({
+        name: 'Supabase',
+        url: 'https://supabase.com/dashboard/project/qwerty',
+        mcpId: 'qwertyuiop',
+        note: 'Main database and auth',
+      }),
+    );
     store.addService(glisk.id, service({ name: 'Stripe', note: 'Ask Olga about refunds', noteVisible: false }));
     store.addTool(glisk.id, tool({ name: 'Figma desktop', note: 'Private shortcut zebra', noteVisible: false }));
     store.addNote(glisk.id, noteBody('Why not Clerk', 'Too expensive at our volume'));
@@ -225,7 +264,9 @@ describe('reader', () => {
     store.updateProject(idea.id, { manualStack: ['Expo', 'Supabase'] });
     store.updateProject(reader.resolve('glisk').project!.id, { manualStack: ['Cobol'] });
     const byName = Object.fromEntries(reader.listSummaries().map((p) => [p.name, p]));
-    expect(byName['Habit tracker'].stack).toEqual([{ id: 'manual', label: 'Expo', details: ['Supabase'], category: 'platform' }]);
+    expect(byName['Habit tracker'].stack).toEqual([
+      { id: 'manual', label: 'Expo', details: ['Supabase'], category: 'platform' },
+    ]);
     expect(byName.glisk.stack[0].label).toBe('Next.js 15');
   });
 
@@ -293,7 +334,9 @@ describe('migration v4', () => {
     const store = new Store(openDatabase(file));
     const p = store.createProject({ name: 'x' });
     store.addNote(p.id, noteBody('Old note'));
-    store.db.exec('ALTER TABLE notes DROP COLUMN visible; ALTER TABLE projects DROP COLUMN deleted_tools; PRAGMA user_version = 3');
+    store.db.exec(
+      'ALTER TABLE notes DROP COLUMN visible; ALTER TABLE projects DROP COLUMN deleted_tools; PRAGMA user_version = 3',
+    );
     store.close();
     const upgraded = new Store(openDatabase(file));
     expect(upgraded.listNotes(p.id).map((n) => [noteTitle(n.body), n.visible])).toEqual([['Old note', true]]);
@@ -303,8 +346,26 @@ describe('migration v4', () => {
 
 describe('technologies', () => {
   it('drops versions but not parts of the name', () => {
-    const names = ['Next.js 15', 'Expo SDK 54', 'Unity 6000.0.23f1', 'React Native 0.76', 'Dart 3.5', 'AI SDK', 'Tailwind', 'Three.js'];
-    expect(names.map(technologyName)).toEqual(['Next.js', 'Expo', 'Unity', 'React Native', 'Dart', 'AI SDK', 'Tailwind', 'Three.js']);
+    const names = [
+      'Next.js 15',
+      'Expo SDK 54',
+      'Unity 6000.0.23f1',
+      'React Native 0.76',
+      'Dart 3.5',
+      'AI SDK',
+      'Tailwind',
+      'Three.js',
+    ];
+    expect(names.map(technologyName)).toEqual([
+      'Next.js',
+      'Expo',
+      'Unity',
+      'React Native',
+      'Dart',
+      'AI SDK',
+      'Tailwind',
+      'Three.js',
+    ]);
   });
 
   it('gives a technology one color whatever its version and spelling', () => {
@@ -489,7 +550,8 @@ describe('project icons', () => {
     const dir = tempDir();
     fs.mkdirSync(path.join(dir, 'web', 'public'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'public'));
-    for (const f of ['public/icon.png', 'public/favicon.ico', 'web/public/logo.png']) fs.writeFileSync(path.join(dir, f), 'x');
+    for (const f of ['public/icon.png', 'public/favicon.ico', 'web/public/logo.png'])
+      fs.writeFileSync(path.join(dir, f), 'x');
     const find = (...rejected: string[]) => {
       const file = findProjectIcon(createProjectFiles(dir), (f) => !rejected.includes(path.basename(f)));
       return file && path.basename(file);
@@ -523,7 +585,12 @@ describe('notes', () => {
     content: [
       p(),
       { type: 'heading', attrs: { level: 2 }, content: [text('Launch plan')] },
-      p(text('Ship '), text('soon', { type: 'bold' }), text(', see '), text('docs', { type: 'link', attrs: { href: 'https://x.y' } })),
+      p(
+        text('Ship '),
+        text('soon', { type: 'bold' }),
+        text(', see '),
+        text('docs', { type: 'link', attrs: { href: 'https://x.y' } }),
+      ),
       {
         type: 'taskList',
         content: [
@@ -531,7 +598,10 @@ describe('notes', () => {
           {
             type: 'taskItem',
             attrs: { checked: false },
-            content: [p(text('Store page')), { type: 'bulletList', content: [{ type: 'listItem', content: [p(text('Screenshots'))] }] }],
+            content: [
+              p(text('Store page')),
+              { type: 'bulletList', content: [{ type: 'listItem', content: [p(text('Screenshots'))] }] },
+            ],
           },
         ],
       },
@@ -555,7 +625,8 @@ describe('notes', () => {
   it('takes the title from the first line with text', () => {
     expect(noteTitle(body)).toBe('Launch plan');
     expect(noteToText(body)).toContain('Payments\nStore page\nScreenshots');
-    for (const bad of ['', 'not json', '{}', 'null', '[]']) expect([noteTitle(bad), noteToMarkdown(bad)]).toEqual(['', '']);
+    for (const bad of ['', 'not json', '{}', 'null', '[]'])
+      expect([noteTitle(bad), noteToMarkdown(bad)]).toEqual(['', '']);
   });
 });
 
@@ -563,7 +634,10 @@ describe('git branches', () => {
   it('lists branches and reads the log of one without checking it out', async () => {
     const dir = tempDir();
     const git = (...args: string[]) =>
-      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir, stdio: 'pipe' });
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd: dir,
+        stdio: 'pipe',
+      });
     git('init', '-b', 'main');
     git('commit', '--allow-empty', '-m', 'first');
     git('checkout', '-b', 'feature/trim');
@@ -677,12 +751,14 @@ describe('secrets', () => {
     expect(detectSecret(v)).not.toBeNull();
   });
 
-  it.each(['abcd1234efgh', 'https://supabase.com/dashboard/project/abc', 'SUPABASE_SERVICE_KEY', 'op://Private/Supabase'])(
-    'does not flag %s',
-    (v) => {
-      expect(detectSecret(v)).toBeNull();
-    },
-  );
+  it.each([
+    'abcd1234efgh',
+    'https://supabase.com/dashboard/project/abc',
+    'SUPABASE_SERVICE_KEY',
+    'op://Private/Supabase',
+  ])('does not flag %s', (v) => {
+    expect(detectSecret(v)).toBeNull();
+  });
 });
 
 describe('text helpers', () => {

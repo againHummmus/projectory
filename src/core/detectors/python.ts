@@ -38,9 +38,11 @@ function packages(files: ProjectFiles): Set<string> {
       // The project's own name, description and tags are not dependencies.
       .replace(/\b(name|description|keywords|classifiers|authors|readme)\s*=\s*(\[[\s\S]*?\]|"""[\s\S]*?"""|.*)/g, '');
     // "fastapi[standard]>=0.110"
-    for (const m of source.matchAll(/["']([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?\s*(?:[<>=!~;@ ][^"']*)?["']/g)) found.add(normalize(m[1]));
+    for (const m of source.matchAll(/["']([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?\s*(?:[<>=!~;@ ][^"']*)?["']/g))
+      found.add(normalize(m[1]));
     // Poetry and Pipfile tables: flask = "^3.0"
-    if (name !== 'setup.py') for (const m of source.matchAll(/^([A-Za-z0-9][\w.-]*)\s*=\s*["'{]/gm)) found.add(normalize(m[1]));
+    if (name !== 'setup.py')
+      for (const m of source.matchAll(/^([A-Za-z0-9][\w.-]*)\s*=\s*["'{]/gm)) found.add(normalize(m[1]));
   }
   return found;
 }

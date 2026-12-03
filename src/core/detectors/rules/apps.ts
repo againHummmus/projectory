@@ -11,7 +11,11 @@ export const APPS = [
     contains(GRADLE, /kotlin\(\s*["']multiplatform["']\s*\)|kotlin[.-]?multiplatform/i),
     { implies: ['Kotlin'] },
   ),
-  rule('platform', 'Android', all(file(...GRADLE), (f) => f.find(/(^|\/)AndroidManifest\.xml$/).length > 0)),
+  rule(
+    'platform',
+    'Android',
+    all(file(...GRADLE), (f) => f.find(/(^|\/)AndroidManifest\.xml$/).length > 0),
+  ),
   rule('platform', 'iOS / macOS', file('*.xcodeproj', '*.xcworkspace', 'Package.swift')),
   rule('platform', 'Capacitor', file('capacitor.config.*')),
   rule('platform', 'Ionic', any(file('ionic.config.json'), dep('@ionic/react', '@ionic/angular', '@ionic/vue'))),

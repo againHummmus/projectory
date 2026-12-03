@@ -24,6 +24,8 @@ export function technologyKey(label: string): string {
 }
 
 /** Close to the brand color where the palette allows it. Anything else gets a stable color from its name. */
+// Dense on purpose: a table of names by color.
+// prettier-ignore
 const TONES: Record<Exclude<Tone, 'red'>, string[]> = {
   blue: [
     'TypeScript', 'React', 'React Native', 'Tailwind', 'NativeWind', 'Flutter', 'Dart', 'Solid', 'SolidStart', 'MUI', 'Ant Design',
@@ -60,7 +62,9 @@ const TONES: Record<Exclude<Tone, 'red'>, string[]> = {
 };
 
 const BY_KEY = new Map(
-  (Object.keys(TONES) as (keyof typeof TONES)[]).flatMap((tone) => TONES[tone].map((name) => [technologyKey(name), tone] as const)),
+  (Object.keys(TONES) as (keyof typeof TONES)[]).flatMap((tone) =>
+    TONES[tone].map((name) => [technologyKey(name), tone] as const),
+  ),
 );
 
 const FALLBACK: Tone[] = ['blue', 'green', 'pink', 'orange'];

@@ -13,7 +13,17 @@ import { modKey } from '../lib/bridge';
 import { useShortcuts, useWidth } from '../lib/hooks';
 import { FilterIcon, FOLDER_HEIGHT, folderPath, GridViewIcon, ListViewIcon } from '../ui/graphics';
 import { Popover } from '../ui/overlay';
-import { Button, Checkbox, Chip, IconButton, IconToggle, Kbd, NothingHere, Segmented, StatusDot } from '../ui/primitives';
+import {
+  Button,
+  Checkbox,
+  Chip,
+  IconButton,
+  IconToggle,
+  Kbd,
+  NothingHere,
+  Segmented,
+  StatusDot,
+} from '../ui/primitives';
 import { BrandLogo, findBrand } from '../ui/brands';
 import { LastActivity, lastActivityOf, OpenInButton, ProjectIcon, STATUS_TONE } from '../ui/project';
 import { FittedStack, stackLabels } from '../ui/stack';
@@ -61,7 +71,9 @@ function buildGroups(list: ProjectSummary[], by: GroupBy): Group[] {
     m.set(k, [...(m.get(k) ?? []), p]);
   }
   return [...m.entries()]
-    .sort(([a], [b]) => (a === NO_FOLDER ? 1 : b === NO_FOLDER ? -1 : a.localeCompare(b, 'en', { sensitivity: 'base' })))
+    .sort(([a], [b]) =>
+      a === NO_FOLDER ? 1 : b === NO_FOLDER ? -1 : a.localeCompare(b, 'en', { sensitivity: 'base' }),
+    )
     .map(([key, items]) => ({ key, label: key, items: sortProjects(items) }));
 }
 
@@ -87,7 +99,8 @@ function matchesFilters(p: ProjectSummary, f: ListFilters): boolean {
   return f.technologies.some((t) => own.has(t));
 }
 
-const toggle = <T,>(list: T[], item: T): T[] => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
+const toggle = <T,>(list: T[], item: T): T[] =>
+  list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 
 export function ProjectList({
   projects,
@@ -135,7 +148,8 @@ export function ProjectList({
   // Abandoned stays collapsed unless the user is filtering/searching for it; folders collapse on click.
   const searching = !!query.trim();
   const abandonedOpen = showAbandoned || filters.statuses.includes('abandoned') || searching;
-  const isCollapsed = (g: Group) => (g.status === 'abandoned' ? !abandonedOpen : !g.status && !searching && collapsed.has(g.key));
+  const isCollapsed = (g: Group) =>
+    g.status === 'abandoned' ? !abandonedOpen : !g.status && !searching && collapsed.has(g.key);
   const toggleGroup = (g: Group) => {
     if (g.status === 'abandoned') setShowAbandoned((v) => !v);
     else if (!g.status)
@@ -298,7 +312,12 @@ export function ProjectList({
           actions={
             <>
               <Button onClick={onNew}>Add manually</Button>
-              <Button variant="primary" icon={<RefreshCw size={14} />} loading={rescanning} onClick={() => void rescan()}>
+              <Button
+                variant="primary"
+                icon={<RefreshCw size={14} />}
+                loading={rescanning}
+                onClick={() => void rescan()}
+              >
                 Rescan folder
               </Button>
             </>
@@ -321,8 +340,15 @@ export function ProjectList({
             const Items = view === 'grid' ? FolderGrid : RowList;
             return (
               <section key={g.key} className="group">
-                <button className="group__header" onClick={() => toggleGroup(g)} disabled={!collapsible} aria-expanded={!closed}>
-                  {collapsible && <ChevronRight size={14} className={`group__chevron ${closed ? '' : 'group__chevron--open'}`} />}
+                <button
+                  className="group__header"
+                  onClick={() => toggleGroup(g)}
+                  disabled={!collapsible}
+                  aria-expanded={!closed}
+                >
+                  {collapsible && (
+                    <ChevronRight size={14} className={`group__chevron ${closed ? '' : 'group__chevron--open'}`} />
+                  )}
                   {g.status ? <StatusDot status={g.status} /> : <Folder size={14} />}
                   {g.label}
                   <span className="group__count">{g.items.length}</span>
@@ -456,7 +482,14 @@ function FilterPanel({
     return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [projects, initial]);
 
-  const option = (key: string, label: string, count: number, checked: boolean, onToggle: () => void, dot?: ReactNode) => (
+  const option = (
+    key: string,
+    label: string,
+    count: number,
+    checked: boolean,
+    onToggle: () => void,
+    dot?: ReactNode,
+  ) => (
     <div key={key} className="filter-option" onClick={onToggle}>
       <Checkbox checked={checked} onChange={onToggle} label={label} />
       {dot}
@@ -500,7 +533,9 @@ function FilterPanel({
                 </span>,
               ),
             )}
-        {tab === 'technologies' && !technologies.length && <div className="filter-popover__empty">Nothing detected yet</div>}
+        {tab === 'technologies' && !technologies.length && (
+          <div className="filter-popover__empty">Nothing detected yet</div>
+        )}
       </div>
       <div className="filter-popover__foot">
         <button className="filters__clear" onClick={() => setDraft(NO_FILTERS)}>

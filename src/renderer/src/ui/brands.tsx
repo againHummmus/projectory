@@ -1,6 +1,8 @@
 // Brand logos from Simple Icons (one-color SVGs, bundled). Import only what is listed: each one is about 1 KB.
 // Check the title before adding a slug, some belong to someone else: "sharp" is the image library and not C#,
 // "element" is the messenger and not Element Plus.
+// Dense on purpose: one icon per line would be ~200 lines.
+// prettier-ignore
 import {
   siAirtable, siAlgolia, siAndroidstudio, siAngular, siAnthropic, siAntdesign, siApollographql, siAppstore, siAppwrite,
   siAsana, siAstro, siBetterauth, siBitbucket, siBlender, siBun, siChakraui, siClaude, siClerk, siClickup, siCloudflare,
@@ -82,6 +84,8 @@ const ALIASES: [icon: Brand, ...names: string[]][] = [
   [siRubyonrails, 'Rails'],
 ];
 
+// Dense on purpose, like the import above.
+// prettier-ignore
 const ICONS: Brand[] = [
   siAirtable, siAlgolia, siAndroidstudio, siAngular, siAnthropic, siAntdesign, siAppwrite, siAsana, siAstro, siBetterauth,
   siBitbucket, siBlender, siBun, siChakraui, siClaude, siClerk, siClickup, siCloudflare, siConfluence, siContentful,
@@ -107,7 +111,8 @@ const ICONS: Brand[] = [
 
 const BY_KEY = new Map<string, Brand>();
 for (const icon of ICONS) BY_KEY.set(technologyKey(icon.title), icon);
-for (const [icon, ...names] of ALIASES) for (const name of [icon.title, ...names]) BY_KEY.set(technologyKey(name), icon);
+for (const [icon, ...names] of ALIASES)
+  for (const name of [icon.title, ...names]) BY_KEY.set(technologyKey(name), icon);
 
 /** Exact names only: "Glisk Notion backup" must not get the Notion logo. */
 export function findBrand(name: string | null | undefined): Brand | null {

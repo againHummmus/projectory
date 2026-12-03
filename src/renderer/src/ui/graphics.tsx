@@ -30,7 +30,9 @@ export function noteTab(index: number) {
   const left = first ? 0 : TAB_SIDE;
   const right = left + TAB_BODY;
   const width = right + TAB_SIDE;
-  const start = first ? 'M0.5 29.5V12.5a12 12 0 0 1 12-12' : 'M0 29.5C6 29.5 8.5 27.6 10.5 23L17.5 7C19.5 2.4 22 0.5 28 0.5';
+  const start = first
+    ? 'M0.5 29.5V12.5a12 12 0 0 1 12-12'
+    : 'M0 29.5C6 29.5 8.5 27.6 10.5 23L17.5 7C19.5 2.4 22 0.5 28 0.5';
   return {
     x: first ? 0 : index * (TAB_BODY + TAB_SIDE) - TAB_SIDE,
     width,
@@ -148,7 +150,17 @@ export function DancingMascot({ size = 200 }: { size?: number }) {
 
 export function BracketsIcon({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <path d="M15.7 18.33c1.48 0 2.68-.77 2.68-1.71 0-1.83.02-2.59 1.73-3.68.52-.34.52-.88 0-1.21-1.71-1.1-1.73-1.85-1.73-3.68 0-.95-1.2-1.72-2.68-1.72M9.3 18.33c-1.48 0-2.68-.77-2.68-1.71 0-1.83-.02-2.59-1.73-3.68-.52-.34-.52-.88 0-1.21 1.71-1.1 1.73-1.85 1.73-3.68 0-.95 1.2-1.72 2.68-1.72" />
     </svg>
   );
@@ -157,7 +169,9 @@ export function BracketsIcon({ size = 24 }: { size?: number }) {
 export function GridViewIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-      {[1, 10.33].map((x) => [1, 10.33].map((y) => <rect key={`${x}-${y}`} x={x} y={y} width="6.67" height="6.67" rx="2" />))}
+      {[1, 10.33].map((x) =>
+        [1, 10.33].map((y) => <rect key={`${x}-${y}`} x={x} y={y} width="6.67" height="6.67" rx="2" />),
+      )}
     </svg>
   );
 }
@@ -181,4 +195,3 @@ export function FilterIcon() {
     </svg>
   );
 }
-

@@ -8,7 +8,14 @@ export const INFRASTRUCTURE = [
   rule(
     'infrastructure',
     'Docker Compose',
-    file('docker-compose*.yml', 'docker-compose*.yaml', 'compose.yml', 'compose.yaml', 'compose.*.yml', 'compose.*.yaml'),
+    file(
+      'docker-compose*.yml',
+      'docker-compose*.yaml',
+      'compose.yml',
+      'compose.yaml',
+      'compose.*.yml',
+      'compose.*.yaml',
+    ),
   ),
   rule('infrastructure', 'Helm', file('Chart.yaml')),
   rule('infrastructure', 'Kubernetes', any(folder('k8s', 'kubernetes'), file('Chart.yaml'))),

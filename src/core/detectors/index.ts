@@ -74,7 +74,9 @@ function generatesShells(files: ProjectFiles): boolean {
 function ownParts(root: ProjectFiles): ProjectFiles[] {
   const parts = root.parts();
   const hosts = [root, ...parts].filter(generatesShells).map((f) => (f.rel ? `${f.rel}/` : ''));
-  return parts.filter((p) => !hosts.some((h) => p.rel.startsWith(h) && SHELLS.has(p.rel.slice(h.length).split('/', 1)[0])));
+  return parts.filter(
+    (p) => !hosts.some((h) => p.rel.startsWith(h) && SHELLS.has(p.rel.slice(h.length).split('/', 1)[0])),
+  );
 }
 
 /** Everything found in the project folder and its parts: the most telling first, every technology once. */
@@ -103,7 +105,9 @@ function merge(all: Match[]): StackInfo[] {
   const order = (m: Match) => STACK_CATEGORIES.indexOf(m.info.category);
   const sorted = [...all].sort((a, b) => order(a) - order(b)); // stable: the order inside a category stays
   // An app in its own folder keeps its entry even when another app lists the same name among its libraries.
-  const platforms = new Set(sorted.filter((m) => m.info.category === 'platform').map((m) => technologyKey(m.info.label)));
+  const platforms = new Set(
+    sorted.filter((m) => m.info.category === 'platform').map((m) => technologyKey(m.info.label)),
+  );
 
   const byKey = new Map<string, StackInfo>();
   const result: StackInfo[] = [];

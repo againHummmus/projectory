@@ -179,18 +179,28 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
         }}
       />
 
-      <Dialog open={!!crash} onClose={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))} labelledBy="crash-title">
+      <Dialog
+        open={!!crash}
+        onClose={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))}
+        labelledBy="crash-title"
+      >
         <h2 id="crash-title" className="dialog__title">
           The app crashed last time
         </h2>
         <p className="dialog__text">
-          You can send a report: GitHub opens with the text filled in, and you see everything before it is sent. Your home
-          folder path is already stripped out.
+          You can send a report: GitHub opens with the text filled in, and you see everything before it is sent. Your
+          home folder path is already stripped out.
         </p>
         <pre className="crash-preview">{crash?.text.slice(0, 600)}</pre>
         <div className="dialog__actions">
-          <Button onClick={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))}>Don’t send</Button>
-          <Button variant="primary" data-autofocus onClick={() => crash && void api.resolveCrash(crash.id, true).then(() => setCrash(null))}>
+          <Button onClick={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))}>
+            Don’t send
+          </Button>
+          <Button
+            variant="primary"
+            data-autofocus
+            onClick={() => crash && void api.resolveCrash(crash.id, true).then(() => setCrash(null))}
+          >
             Open report
           </Button>
         </div>
@@ -199,7 +209,15 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
   );
 }
 
-function NewIdeaDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+function NewIdeaDialog({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}) {
   const [name, setName] = useState('');
   useEffect(() => {
     if (open) setName('');
@@ -221,7 +239,13 @@ function NewIdeaDialog({ open, onClose, onCreated }: { open: boolean; onClose: (
           void create();
         }}
       >
-        <input className="input input--lg" data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
+        <input
+          className="input input--lg"
+          data-autofocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name"
+        />
         <div className="dialog__actions">
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel

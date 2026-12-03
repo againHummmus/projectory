@@ -108,7 +108,7 @@ export class ProjectReader {
       const [label, ...details] = record.manualStack;
       stack = [{ id: 'manual', label, details, category: 'platform' }, ...stack];
     }
-    if (!name) name = record.path ? record.path.split(/[\\/]/).filter(Boolean).pop() ?? 'Untitled' : 'Untitled';
+    if (!name) name = record.path ? (record.path.split(/[\\/]/).filter(Boolean).pop() ?? 'Untitled') : 'Untitled';
 
     const keywords = [
       ...items.links.flatMap((l) => [l.name, l.url]),
@@ -231,7 +231,8 @@ export class ProjectReader {
       ];
       if (r.repoUrl) fields.push({ field: 'repository_url', text: r.repoUrl, weight: 2 });
       if (s.folderGroup) fields.push({ field: 'folder_group', text: s.folderGroup, weight: 2 });
-      for (const l of items.links) fields.push({ field: `link:${l.name}`, text: [l.name, l.url].join(' — '), weight: 3 });
+      for (const l of items.links)
+        fields.push({ field: `link:${l.name}`, text: [l.name, l.url].join(' — '), weight: 3 });
       for (const sv of items.services)
         fields.push({
           field: `service:${sv.name}`,
@@ -239,7 +240,11 @@ export class ProjectReader {
           weight: 6,
         });
       for (const t of items.tools)
-        fields.push({ field: `tool:${t.name}`, text: [t.name, t.note, t.target].filter(Boolean).join(' — '), weight: 3 });
+        fields.push({
+          field: `tool:${t.name}`,
+          text: [t.name, t.note, t.target].filter(Boolean).join(' — '),
+          weight: 3,
+        });
       for (const n of items.notes) {
         const text = noteToText(n.body);
         if (text) fields.push({ field: `note:${noteTitle(n.body)}`, text, weight: 4 });

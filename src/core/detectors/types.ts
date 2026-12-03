@@ -78,7 +78,10 @@ function readDir(dir: string): Entry[] {
 /** Folders worth entering. Another repository inside the project (a clone, not a submodule) is not its code. */
 const subfolders = (dir: string, entries: Entry[]): string[] =>
   entries
-    .filter((e) => e.dir && !e.name.startsWith('.') && !NOT_OWN_CODE.has(e.name) && !/\.(xcodeproj|xcworkspace)$/.test(e.name))
+    .filter(
+      (e) =>
+        e.dir && !e.name.startsWith('.') && !NOT_OWN_CODE.has(e.name) && !/\.(xcodeproj|xcworkspace)$/.test(e.name),
+    )
     .map((e) => e.name)
     .filter((name) => {
       try {
@@ -98,7 +101,8 @@ function walk(root: string): string[] {
     const entries = readDir(dir);
     const prefix = rel ? `${rel}/` : '';
     for (const e of entries) if (!e.dir) files.push(prefix + e.name);
-    if (depth < TREE_DEPTH) for (const name of subfolders(dir, entries)) queue.push({ rel: prefix + name, depth: depth + 1 });
+    if (depth < TREE_DEPTH)
+      for (const name of subfolders(dir, entries)) queue.push({ rel: prefix + name, depth: depth + 1 });
   }
   return files.slice(0, MAX_TREE_FILES);
 }
@@ -161,7 +165,13 @@ function createPart(root: string, rel: string, tree: () => string[]): ProjectFil
       const slash = pattern.lastIndexOf('/');
       const folder = slash < 0 ? '' : pattern.slice(0, slash);
       if (folder && !mayExist(folder)) return [];
-      const re = new RegExp(`^${pattern.slice(slash + 1).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, 'i');
+      const re = new RegExp(
+        `^${pattern
+          .slice(slash + 1)
+          .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+          .replace(/\*/g, '.*')}$`,
+        'i',
+      );
       return list(folder)
         .filter((e) => re.test(e.name))
         .map((e) => (folder ? `${folder}/${e.name}` : e.name));
@@ -185,9 +195,11 @@ function createPart(root: string, rel: string, tree: () => string[]): ProjectFil
         for (let depth = 0; depth < PART_DEPTH; depth++) {
           const next: string[] = [];
           for (const parent of level) {
-            for (const name of subfolders(path.join(dir, parent), list(parent))) next.push(parent ? `${parent}/${name}` : name);
+            for (const name of subfolders(path.join(dir, parent), list(parent)))
+              next.push(parent ? `${parent}/${name}` : name);
           }
-          for (const p of next) if (parts.length < MAX_PARTS) parts.push(createPart(root, rel ? `${rel}/${p}` : p, tree));
+          for (const p of next)
+            if (parts.length < MAX_PARTS) parts.push(createPart(root, rel ? `${rel}/${p}` : p, tree));
           level = next.slice(0, MAX_PARTS);
         }
       }

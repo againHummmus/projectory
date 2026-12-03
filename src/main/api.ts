@@ -47,7 +47,8 @@ function readIcon(dir: string, minSize: number): string | null {
     const image = nativeImage.createFromBuffer(data);
     const { width, height } = image.getSize();
     const size = Math.max(ICON_SIZE, minSize);
-    if (Math.max(width, height) > size) return image.resize(width >= height ? { width: size } : { height: size }).toDataURL();
+    if (Math.max(width, height) > size)
+      return image.resize(width >= height ? { width: size } : { height: size }).toDataURL();
   }
   return `data:${ICON_MIME[ext]};base64,${data.toString('base64')}`;
 }
@@ -104,12 +105,21 @@ export function createApi(ctx: MainContext): Api {
   const candidate = (dir: string): ScanCandidate => {
     const files = createProjectFiles(dir);
     const id = readIdentity(files);
-    return { path: dir, name: id.name, description: id.description, stack: detectStack(files), known: !!store.findProjectByPath(dir) };
+    return {
+      path: dir,
+      name: id.name,
+      description: id.description,
+      stack: detectStack(files),
+      known: !!store.findProjectByPath(dir),
+    };
   };
 
   let scanAbort: AbortController | null = null;
 
-  const runScan = async (roots: string[], onProgress?: (dir: string, visited: number, found: ScanCandidate[]) => void) => {
+  const runScan = async (
+    roots: string[],
+    onProgress?: (dir: string, visited: number, found: ScanCandidate[]) => void,
+  ) => {
     scanAbort?.abort();
     const ctrl = new AbortController();
     scanAbort = ctrl;
@@ -171,7 +181,10 @@ export function createApi(ctx: MainContext): Api {
     },
     async pickFolders() {
       const win = ctx.getWindow();
-      const opts: Electron.OpenDialogOptions = { properties: ['openDirectory', 'multiSelections'], title: 'Project folders' };
+      const opts: Electron.OpenDialogOptions = {
+        properties: ['openDirectory', 'multiSelections'],
+        title: 'Project folders',
+      };
       const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       return res.canceled ? [] : res.filePaths;
     },
@@ -229,7 +242,10 @@ export function createApi(ctx: MainContext): Api {
       changed();
     },
     async rescanRoots() {
-      const roots = store.listRoots().map((r) => r.path).filter((p) => fs.existsSync(p));
+      const roots = store
+        .listRoots()
+        .map((r) => r.path)
+        .filter((p) => fs.existsSync(p));
       if (!roots.length) return 0;
       const ignored = store.ignoredKeys();
       let added = 0;

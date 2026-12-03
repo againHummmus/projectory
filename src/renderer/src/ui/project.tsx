@@ -69,7 +69,9 @@ export function ProjectIcon({
 }) {
   // A smaller picture would have to be enlarged.
   const minSize = Math.ceil(ICON_ROOM[size] * window.devicePixelRatio);
-  const icon = useImage(p.folderState === 'ok' ? `project:${p.id}:${p.path}:${minSize}` : null, () => api.getProjectIcon(p.id, minSize));
+  const icon = useImage(p.folderState === 'ok' ? `project:${p.id}:${p.path}:${minSize}` : null, () =>
+    api.getProjectIcon(p.id, minSize),
+  );
   const [broken, setBroken] = useState<string | null>(null);
   const letter = [...p.name.trim()][0]?.toUpperCase() ?? '?';
   if (icon && icon !== broken) {
@@ -82,7 +84,10 @@ export function ProjectIcon({
   const empty = p.folderState === 'none';
   const tone = LETTER_TONES[letter.charCodeAt(0) % LETTER_TONES.length];
   return (
-    <span className={`project-icon project-icon--${size} project-icon--letter ${empty ? 'project-icon--empty' : ''} tone--${tone}`} aria-hidden>
+    <span
+      className={`project-icon project-icon--${size} project-icon--letter ${empty ? 'project-icon--empty' : ''} tone--${tone}`}
+      aria-hidden
+    >
       {letter}
       {size === 'lg' && !empty && '.'}
     </span>
@@ -116,7 +121,9 @@ function Logo({
 }) {
   const [broken, setBroken] = useState<string | null>(null);
   if (program === undefined) return null;
-  const image = (src: string) => <img src={src} alt="" width={size} height={size} draggable={false} onError={() => setBroken(src)} />;
+  const image = (src: string) => (
+    <img src={src} alt="" width={size} height={size} draggable={false} onError={() => setBroken(src)} />
+  );
   if (program && program !== broken) return image(program);
   if (brand) return <BrandLogo brand={brand} size={Math.round(size * 0.85)} />;
   if (site && site !== broken) return image(site);
@@ -199,7 +206,12 @@ export function OpenInButton({ project: p, variant }: { project: ProjectSummary;
         align="center"
         onOpen={load}
         trigger={(t) => (
-          <button type="button" className={`open-in open-in--${variant}`} aria-label={`Open ${p.name} in an app`} {...t}>
+          <button
+            type="button"
+            className={`open-in open-in--${variant}`}
+            aria-label={`Open ${p.name} in an app`}
+            {...t}
+          >
             <span className="open-in__icon">
               <BracketsIcon size={variant === 'solid' ? 24 : 16} />
             </span>

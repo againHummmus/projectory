@@ -101,7 +101,13 @@ export async function getCommits(dir: string, count: number, branch?: string): P
 }
 
 async function getBranches(dir: string): Promise<string[]> {
-  const out = await runGit(dir, ['for-each-ref', '--sort=-committerdate', '--count=50', '--format=%(refname:lstrip=2)', 'refs/heads']);
+  const out = await runGit(dir, [
+    'for-each-ref',
+    '--sort=-committerdate',
+    '--count=50',
+    '--format=%(refname:lstrip=2)',
+    'refs/heads',
+  ]);
   return out ? out.split(/\r?\n/).filter(Boolean) : [];
 }
 

@@ -7,7 +7,9 @@ import { useWidth } from '../lib/hooks';
 import { BrandLogo, findBrand } from './brands';
 import { Chip } from './primitives';
 
-export const stackLabels = (stack: StackInfo[]): string[] => [...new Set(stack.flatMap((s) => [s.label, ...s.details]))];
+export const stackLabels = (stack: StackInfo[]): string[] => [
+  ...new Set(stack.flatMap((s) => [s.label, ...s.details])),
+];
 
 export function StackChip({ label }: { label: string }) {
   const brand = findBrand(label);
@@ -68,7 +70,10 @@ export function FittedStack({
   const [shown, setShown] = useState(0);
 
   const labels = stackLabels(stack);
-  const items = [...(lead ? [{ key: 'lead', node: lead }] : []), ...labels.map((l) => ({ key: l, node: <StackChip label={l} /> }))];
+  const items = [
+    ...(lead ? [{ key: 'lead', node: lead }] : []),
+    ...labels.map((l) => ({ key: l, node: <StackChip label={l} /> })),
+  ];
   const signature = items.map((i) => i.key).join('\n');
 
   useEffect(() => {

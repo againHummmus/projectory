@@ -82,8 +82,7 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
         <div className="onboarding__panel fade-in">
           <h1 className="onboarding__title">All your projects in one window</h1>
           <p className="onboarding__lead">
-            Show where your projects live. The app finds them on its own: stack, git, last activity. Nothing to type
-            in.
+            Show where your projects live. The app finds them on its own: stack, git, last activity. Nothing to type in.
           </p>
           <div className="folder-list">
             {folders.map((f) => (
@@ -103,7 +102,13 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
             <Button variant="ghost" onClick={() => setStep('mcp')}>
               Skip
             </Button>
-            <Button variant="primary" size="lg" icon={<FolderSearch size={16} />} disabled={!folders.length} onClick={() => void scan()}>
+            <Button
+              variant="primary"
+              size="lg"
+              icon={<FolderSearch size={16} />}
+              disabled={!folders.length}
+              onClick={() => void scan()}
+            >
               Find projects
             </Button>
           </div>
@@ -118,7 +123,9 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
             </span>
           </div>
           <h1 className="onboarding__title onboarding__title--center">
-            {found.length ? `Found ${found.length} ${plural(found.length, 'project', 'projects')}` : 'Looking for projects…'}
+            {found.length
+              ? `Found ${found.length} ${plural(found.length, 'project', 'projects')}`
+              : 'Looking for projects…'}
           </h1>
           <p className="scan-path mono">{currentDir ? shortPath(currentDir, 70) : ' '}</p>
           <div className="scan-found">
@@ -152,8 +159,8 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
         <div className="onboarding__panel fade-in">
           <h1 className="onboarding__title">Connect Claude</h1>
           <p className="onboarding__lead">
-            One click, and Claude knows about your projects everything you do: where things live, which service does what
-            and what you wrote in your notes.
+            One click, and Claude knows about your projects everything you do: where things live, which service does
+            what and what you wrote in your notes.
           </p>
           <div className="settings-card">
             <McpConnect />
@@ -161,8 +168,8 @@ export function Onboarding({ onDone }: { onDone: (crashReports: boolean) => void
           <label className="consent">
             <Switch checked={crashReports} onChange={setCrashReports} label="Crash reports" />
             <span>
-              Offer to send a report if the app crashes. No personal data: the home folder path is stripped out, and
-              you send it yourself.
+              Offer to send a report if the app crashes. No personal data: the home folder path is stripped out, and you
+              send it yourself.
             </span>
           </label>
           <div className="onboarding__actions">
@@ -224,10 +231,16 @@ function Results({
       <h1 className="onboarding__title">
         Found {found.length} {plural(found.length, 'project', 'projects')}
       </h1>
-      <p className="onboarding__lead">Uncheck what you don’t need. The rest goes into the list; new folders get picked up automatically later.</p>
+      <p className="onboarding__lead">
+        Uncheck what you don’t need. The rest goes into the list; new folders get picked up automatically later.
+      </p>
       <div className="results">
         <div className="results__head">
-          <Checkbox checked={all} onChange={() => setSelected(all ? new Set() : new Set(found.map((c) => c.path)))} label="Select all" />
+          <Checkbox
+            checked={all}
+            onChange={() => setSelected(all ? new Set() : new Set(found.map((c) => c.path)))}
+            label="Select all"
+          />
           <span>{all ? 'All selected' : `${selected.size} selected`}</span>
         </div>
         <div className="results__list">

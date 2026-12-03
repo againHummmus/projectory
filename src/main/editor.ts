@@ -74,11 +74,16 @@ function cliDir(cli: string): string | null {
 function editorProgram(id: KnownEditor): string | null {
   const e = EDITORS[id];
   if (mac) {
-    return firstExisting(['/Applications', path.join(os.homedir(), 'Applications')].map((p) => path.join(p, `${e.macApp}.app`)));
+    return firstExisting(
+      ['/Applications', path.join(os.homedir(), 'Applications')].map((p) => path.join(p, `${e.macApp}.app`)),
+    );
   }
   if (!win) return null;
   const [dir, exe] = e.winExe;
-  const programs = [path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Programs'), programFiles()];
+  const programs = [
+    path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Programs'),
+    programFiles(),
+  ];
   const candidates = programs.map((p) => path.join(p, dir, exe));
   // A custom install folder: the launcher sits in bin or resources\app\bin next to the program.
   const launcher = cliDir(e.cli);
@@ -99,7 +104,9 @@ function customProgram(settings: Settings): string | null {
 function unityProgram(dir: string | null): string | null {
   const editor = dir && findUnity(dir)?.executable;
   if (editor) return mac ? editor.replace(/\.app\/.*$/, '.app') : editor;
-  return firstExisting(win ? [path.join(programFiles(), 'Unity Hub', 'Unity Hub.exe')] : mac ? ['/Applications/Unity Hub.app'] : []);
+  return firstExisting(
+    win ? [path.join(programFiles(), 'Unity Hub', 'Unity Hub.exe')] : mac ? ['/Applications/Unity Hub.app'] : [],
+  );
 }
 
 function appProgram(app: OpenAppId, dir: string | null, settings: Settings): string | null {
@@ -130,7 +137,9 @@ export function findOpenTargets(
   dir: string | null,
   settings: Settings,
 ): (Omit<OpenTarget, 'icon'> & { program: string | null })[] {
-  const ids: OpenAppId[] = (Object.keys(EDITORS) as KnownEditor[]).filter((id) => id === settings.editor || isInstalled(id));
+  const ids: OpenAppId[] = (Object.keys(EDITORS) as KnownEditor[]).filter(
+    (id) => id === settings.editor || isInstalled(id),
+  );
   if (settings.customEditorCommand.trim()) ids.push('custom');
   if (dir && findUnity(dir)?.executable) ids.unshift('unity');
   return ids.map((id) => ({
@@ -197,7 +206,8 @@ export function toolProgram(tool: ProjectTool, settings: Settings): string | nul
     // Another name with the default editor's icon would be misleading, unless the app named the tool itself.
     if (known || tool.detectedKey === 'editor') return appProgram(known ?? settings.editor, null, settings);
   }
-  if (tool.type === 'engine' && (tool.detectedKey === 'unity' || /^unity\b/i.test(tool.name))) return unityProgram(target);
+  if (tool.type === 'engine' && (tool.detectedKey === 'unity' || /^unity\b/i.test(tool.name)))
+    return unityProgram(target);
   try {
     const isProgram = path.isAbsolute(target) && (fs.statSync(target).isFile() || target.endsWith('.app'));
     return isProgram ? target : null; // a plain folder icon says nothing

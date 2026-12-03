@@ -23,7 +23,9 @@ function seed(file: string) {
   store.addService(glisk.id, {
     name: 'Supabase',
     url: '',
-    type: 'database', environment: 'other', noteVisible: true,
+    type: 'database',
+    environment: 'other',
+    noteVisible: true,
     mcpId: 'qwertyuiop',
     note: 'Database and auth',
   });
@@ -40,13 +42,18 @@ function seed(file: string) {
   );
   store.addNote(
     glisk.id,
-    JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'private zebra' }] }] }),
+    JSON.stringify({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'private zebra' }] }],
+    }),
     false,
   );
   // Left over from older versions: Claude must not see what the window no longer shows.
   store.db.prepare("UPDATE projects SET next_step = 'legacy step'").run();
   store.db
-    .prepare("INSERT INTO decisions (id, project_id, decision, decided_at, created_at, updated_at) VALUES ('d', ?, 'legacy decision', 'x', 'x', 'x')")
+    .prepare(
+      "INSERT INTO decisions (id, project_id, decision, decided_at, created_at, updated_at) VALUES ('d', ?, 'legacy decision', 'x', 'x', 'x')",
+    )
     .run(glisk.id);
   const carrot = store.createProject({ path: path.join(FIXTURES, 'expo-app') });
   store.updateProject(carrot.id, { status: 'paused' });
@@ -73,7 +80,7 @@ async function connectInMemory() {
   return client;
 }
 
-const textOf = (res: unknown) => ((res as { content: { text: string }[] }).content[0].text);
+const textOf = (res: unknown) => (res as { content: { text: string }[] }).content[0].text;
 
 describe('MCP tools', () => {
   it('exposes exactly three read-only tools', async () => {
@@ -90,7 +97,9 @@ describe('MCP tools', () => {
     const client = await connectInMemory();
     const all = JSON.parse(textOf(await client.callTool({ name: 'list_projects', arguments: {} })));
     expect(all.count).toBe(3);
-    const paused = JSON.parse(textOf(await client.callTool({ name: 'list_projects', arguments: { status: 'paused' } })));
+    const paused = JSON.parse(
+      textOf(await client.callTool({ name: 'list_projects', arguments: { status: 'paused' } })),
+    );
     expect(paused.projects.map((p: { name: string }) => p.name)).toEqual(['carrot']);
   });
 
@@ -98,7 +107,12 @@ describe('MCP tools', () => {
     const client = await connectInMemory();
     const card = JSON.parse(textOf(await client.callTool({ name: 'get_project', arguments: { project: 'glisk' } })));
     expect(card.name).toBe('Glisk');
-    expect(card.services[0]).toMatchObject({ name: 'Supabase', type: 'database', mcp_id: 'qwertyuiop', note: 'Database and auth' });
+    expect(card.services[0]).toMatchObject({
+      name: 'Supabase',
+      type: 'database',
+      mcp_id: 'qwertyuiop',
+      note: 'Database and auth',
+    });
     expect(card.notes[0]).toMatchObject({ title: 'Auth', text: 'Auth\n\n**Rejected Clerk**' });
     expect(card.stack[0].main).toBe('Next.js 15');
     expect(card.links).toEqual([{ name: 'production', url: 'https://glisk.app' }]);
@@ -108,7 +122,9 @@ describe('MCP tools', () => {
 
   it('get_project explains when nothing matches', async () => {
     const client = await connectInMemory();
-    expect(textOf(await client.callTool({ name: 'get_project', arguments: { project: 'nonexistent' } }))).toMatch(/list_projects/);
+    expect(textOf(await client.callTool({ name: 'get_project', arguments: { project: 'nonexistent' } }))).toMatch(
+      /list_projects/,
+    );
   });
 
   it('search finds projects by note text and skips hidden or retired data', async () => {
@@ -133,27 +149,34 @@ describe('MCP tools', () => {
 const builtServer = path.join(__dirname, '..', 'out', 'mcp', 'server.cjs');
 const electronBin = (() => {
   try {
-    return String(spawnSync(process.execPath, ['-e', 'process.stdout.write(require("electron"))'], { cwd: path.join(__dirname, '..') }).stdout);
+    return String(
+      spawnSync(process.execPath, ['-e', 'process.stdout.write(require("electron"))'], {
+        cwd: path.join(__dirname, '..'),
+      }).stdout,
+    );
   } catch {
     return '';
   }
 })();
 
-describe.runIf(fs.existsSync(builtServer) && electronBin && fs.existsSync(electronBin))('MCP over stdio (built)', () => {
-  it('answers list_projects when launched via Electron with ELECTRON_RUN_AS_NODE', async () => {
-    const transport = new StdioClientTransport({
-      command: electronBin,
-      args: [builtServer],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PROJECTORY_DB: dbPath } as Record<string, string>,
-    });
-    const client = new Client({ name: 'e2e', version: '1' });
-    await client.connect(transport);
-    const res = JSON.parse(textOf(await client.callTool({ name: 'list_projects', arguments: {} })));
-    expect(res.count).toBe(3);
-    // The built entry point must use the restricted reader too.
-    const card = textOf(await client.callTool({ name: 'get_project', arguments: { project: 'glisk' } }));
-    expect(card).toMatch(/Blender/);
-    expect(card).not.toMatch(/zebra|legacy (step|decision)/);
-    await client.close();
-  }, 20000);
-});
+describe.runIf(fs.existsSync(builtServer) && electronBin && fs.existsSync(electronBin))(
+  'MCP over stdio (built)',
+  () => {
+    it('answers list_projects when launched via Electron with ELECTRON_RUN_AS_NODE', async () => {
+      const transport = new StdioClientTransport({
+        command: electronBin,
+        args: [builtServer],
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PROJECTORY_DB: dbPath } as Record<string, string>,
+      });
+      const client = new Client({ name: 'e2e', version: '1' });
+      await client.connect(transport);
+      const res = JSON.parse(textOf(await client.callTool({ name: 'list_projects', arguments: {} })));
+      expect(res.count).toBe(3);
+      // The built entry point must use the restricted reader too.
+      const card = textOf(await client.callTool({ name: 'get_project', arguments: { project: 'glisk' } }));
+      expect(card).toMatch(/Blender/);
+      expect(card).not.toMatch(/zebra|legacy (step|decision)/);
+      await client.close();
+    }, 20000);
+  },
+);

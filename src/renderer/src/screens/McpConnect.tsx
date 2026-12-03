@@ -75,7 +75,11 @@ export function McpConnect() {
               {STATE_LABEL[state]}
             </span>
             {!missing && (
-              <Button variant={state === 'connected' ? 'secondary' : 'primary'} loading={busy === id} onClick={() => void connect(id)}>
+              <Button
+                variant={state === 'connected' ? 'secondary' : 'primary'}
+                loading={busy === id}
+                onClick={() => void connect(id)}
+              >
                 {state === 'connected' ? 'Reconnect' : state === 'outdated' ? 'Update' : 'Connect'}
               </Button>
             )}

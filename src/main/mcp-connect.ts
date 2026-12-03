@@ -70,7 +70,9 @@ function claudeDesktopDirs(): string[] {
     const roaming = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
     return [
       ...subdirs(path.join(local, 'Claude-Data'), (n) => /^claude_/i.test(n)),
-      ...subdirs(path.join(local, 'Packages'), (n) => /^Claude_/i.test(n)).map((p) => path.join(p, 'LocalCache', 'Roaming', 'Claude')),
+      ...subdirs(path.join(local, 'Packages'), (n) => /^Claude_/i.test(n)).map((p) =>
+        path.join(p, 'LocalCache', 'Roaming', 'Claude'),
+      ),
       path.join(roaming, 'Claude'),
     ];
   }
@@ -100,15 +102,20 @@ export function findClaudeCli(): string | null {
   for (const dir of (process.env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
     for (const n of names) candidates.push(path.join(dir, n));
   }
-  candidates.push(...names.map((n) => path.join(home, '.local', 'bin', n)), ...names.map((n) => path.join(home, '.claude', 'local', n)));
-  if (win) candidates.push(path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'npm', 'claude.cmd'));
+  candidates.push(
+    ...names.map((n) => path.join(home, '.local', 'bin', n)),
+    ...names.map((n) => path.join(home, '.claude', 'local', n)),
+  );
+  if (win)
+    candidates.push(path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'npm', 'claude.cmd'));
   else candidates.push('/opt/homebrew/bin/claude', '/usr/local/bin/claude');
   // Binary bundled with the editor extension, newest version first.
   for (const editor of ['.vscode', '.vscode-insiders', '.cursor', '.windsurf']) {
-    const exts = subdirs(path.join(home, editor, 'extensions'), (n) => n.startsWith('anthropic.claude-code-')).sort((a, b) =>
-      b.localeCompare(a, undefined, { numeric: true }),
+    const exts = subdirs(path.join(home, editor, 'extensions'), (n) => n.startsWith('anthropic.claude-code-')).sort(
+      (a, b) => b.localeCompare(a, undefined, { numeric: true }),
     );
-    for (const ext of exts) candidates.push(path.join(ext, 'resources', 'native-binary', win ? 'claude.exe' : 'claude'));
+    for (const ext of exts)
+      candidates.push(path.join(ext, 'resources', 'native-binary', win ? 'claude.exe' : 'claude'));
   }
   return candidates.find(isFile) ?? null;
 }
@@ -173,7 +180,10 @@ function mergeServerEntry(file: string, cfg: LaunchConfig, extra: Record<string,
     }
     fs.writeFileSync(`${file}.bak`, raw);
   }
-  const servers = (json.mcpServers && typeof json.mcpServers === 'object' ? json.mcpServers : {}) as Record<string, unknown>;
+  const servers = (json.mcpServers && typeof json.mcpServers === 'object' ? json.mcpServers : {}) as Record<
+    string,
+    unknown
+  >;
   servers[SERVER_NAME] = { ...extra, ...cfg };
   delete servers[LEGACY_NAME];
   json.mcpServers = servers;
@@ -188,7 +198,10 @@ function connectDesktop(cfg: LaunchConfig): ActionResult {
   if (!file) return { ok: false, error: 'Claude Desktop was not found on this computer.' };
   try {
     if (mergeServerEntry(file, cfg))
-      return { ok: false, error: 'The Claude Desktop config is corrupted (invalid JSON). Fix it by hand or copy the settings below.' };
+      return {
+        ok: false,
+        error: 'The Claude Desktop config is corrupted (invalid JSON). Fix it by hand or copy the settings below.',
+      };
     return { ok: true, message: 'Done. Fully quit Claude Desktop (including the tray icon) and open it again.' };
   } catch (err) {
     return { ok: false, error: `Could not write the Claude Desktop config: ${(err as Error).message}` };
@@ -232,7 +245,8 @@ async function connectCode(cfg: LaunchConfig): Promise<ActionResult> {
       await run(cli, ['mcp', 'remove', '--scope', 'user', LEGACY_NAME]); // fails harmlessly when there is no old entry
       return done;
     }
-    if (!fs.existsSync(claudeCodeConfigPath())) return { ok: false, error: `Claude Code returned an error: ${res.output.trim().slice(0, 300)}` };
+    if (!fs.existsSync(claudeCodeConfigPath()))
+      return { ok: false, error: `Claude Code returned an error: ${res.output.trim().slice(0, 300)}` };
   }
   // No CLI (or it failed): user-scope servers live in ~/.claude.json, which is what `claude mcp add --scope user` edits.
   if (!fs.existsSync(claudeCodeConfigPath()))

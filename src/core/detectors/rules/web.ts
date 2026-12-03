@@ -7,7 +7,9 @@ import { all, any, contains, dep, extension, file, folder, rule } from './rule';
 function importsTailwind(f: ProjectFiles): boolean {
   return f
     .find(/\.(css|pcss|postcss)$/i, 40)
-    .some((name) => /@import\s+(url\()?["']tailwindcss["'/]/.test((f.text(name, 64 * 1024) ?? '').replace(/\/\*[\s\S]*?\*\//g, '')));
+    .some((name) =>
+      /@import\s+(url\()?["']tailwindcss["'/]/.test((f.text(name, 64 * 1024) ?? '').replace(/\/\*[\s\S]*?\*\//g, '')),
+    );
 }
 
 const ghostTheme = (f: ProjectFiles) => !!f.json<PackageJson>('package.json')?.engines?.ghost;
@@ -35,7 +37,10 @@ export const WEB = [
     'Directus',
     any(
       dep('directus', '@directus/sdk'),
-      contains(['docker-compose*.yml', 'docker-compose*.yaml', 'compose*.yml', 'compose*.yaml'], /^\s*image:\s*["']?\S*directus/im),
+      contains(
+        ['docker-compose*.yml', 'docker-compose*.yaml', 'compose*.yml', 'compose*.yaml'],
+        /^\s*image:\s*["']?\S*directus/im,
+      ),
     ),
   ),
   rule('platform', 'Ghost theme', ghostTheme),

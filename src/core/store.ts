@@ -177,11 +177,7 @@ export class Store {
     return r ? toProject(r) : null;
   }
 
-  createProject(input: {
-    path?: string | null;
-    name?: string | null;
-    status?: ProjectStatus;
-  }): ProjectRecord {
+  createProject(input: { path?: string | null; name?: string | null; status?: ProjectStatus }): ProjectRecord {
     const id = randomUUID();
     const ts = now();
     const p = input.path ? path.resolve(input.path) : null;
