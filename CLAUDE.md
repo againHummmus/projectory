@@ -19,8 +19,15 @@ npm run dev        # builds MCP server, then electron-vite dev with HMR
 npm run build      # electron-vite build + MCP bundle (out/)
 npm test           # vitest: detectors, store, reader, search, MCP (incl. stdio e2e if out/ is built)
 npm run typecheck
+npm run lint       # oxlint (React hooks rules included); warnings fail too
+npm run format     # prettier --write .   (format:check in CI)
+npm run check      # typecheck + lint + format:check + tests, what CI runs (plus build)
 npm run dist       # Windows NSIS installer into release/
 ```
+
+Lint is Oxlint, not ESLint: TypeScript 7 has no JS API, so typescript-eslint can't run. Config in `.oxlintrc.json`,
+formatting in `.prettierrc.json` (120 columns, single quotes, LF). Dense data lists keep `// prettier-ignore`. CI
+(`.github/workflows/ci.yml`) runs the checks and the build on Windows and macOS for every push.
 
 Windows gotcha: run vitest from PowerShell or a shell whose cwd starts with uppercase `C:\`. A lowercase `c:`
 cwd loads vitest twice and every suite fails with "Vitest failed to find the current suite".
