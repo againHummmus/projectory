@@ -212,7 +212,10 @@ export function Notes({
   };
 
   return (
-    <section className="notes" aria-label="Notes">
+    <section className="section notes">
+      <div className="section__head">
+        <h2 className="section__title">Notes</h2>
+      </div>
       <div className="notes__scroll">
         <div className="notes__tabs" role="tablist" style={{ width: noteTabsWidth(tabs.length + 1) }}>
           {tabs.map((tab, i) => {
