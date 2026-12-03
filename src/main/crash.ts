@@ -6,7 +6,7 @@ import { app, shell } from 'electron';
 import { redactHome } from '../core/paths';
 import type { CrashReport } from '../shared/types';
 
-export const ISSUES_URL = 'https://github.com/againHummmus/projector/issues/new';
+export const ISSUES_URL = 'https://github.com/againHummmus/projectory/issues/new';
 
 let crashDir = '';
 
