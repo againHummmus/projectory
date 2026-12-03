@@ -33,8 +33,12 @@ export function McpConnect() {
 
   const refresh = useCallback(async () => setStatus(await api.getMcpStatus()), []);
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let alive = true;
+    void api.getMcpStatus().then((s) => alive && setStatus(s));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   if (!status) return <Spinner />;
 

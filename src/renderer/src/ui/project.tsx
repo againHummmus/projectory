@@ -1,9 +1,10 @@
 // Pieces that show a project: icon, tiles, status pill and the "Open in…" button.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Tone } from '../../../shared/technologies';
 import { normalizeUrl, serviceNameFromUrl } from '../../../shared/text';
 import { type ProjectStatus, type ProjectSummary, type ProjectTool, type Service } from '../../../shared/types';
 import { api, errorMessage } from '../lib/bridge';
+import { useLatest } from '../lib/hooks';
 import { relativeTime } from '../lib/format';
 import { BrandLogo, findBrand, type Brand } from './brands';
 import { BracketsIcon } from './graphics';
@@ -28,8 +29,7 @@ const images = new Map<string, { job: Promise<void>; value?: string | null }>();
 /** undefined while loading, null when there is no image. Nothing is loaded without a key. */
 function useImage(key: string | null, load: () => Promise<string | null>): string | null | undefined {
   const [, refresh] = useState(0);
-  const loadRef = useRef(load);
-  loadRef.current = load;
+  const loadRef = useLatest(load);
   useEffect(() => {
     if (!key) return;
     let alive = true;
@@ -47,7 +47,7 @@ function useImage(key: string | null, load: () => Promise<string | null>): strin
     return () => {
       alive = false;
     };
-  }, [key]);
+  }, [key, loadRef]);
   return key ? images.get(key)?.value : null;
 }
 

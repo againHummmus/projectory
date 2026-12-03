@@ -1,5 +1,5 @@
 import { ChevronRight, Folder, FolderX, Plus, RefreshCw, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { technologyName, technologyTone } from '../../../shared/technologies';
 import {
   STATUSES,
@@ -10,7 +10,7 @@ import {
   type Settings,
 } from '../../../shared/types';
 import { modKey } from '../lib/bridge';
-import { useShortcuts, useWidth } from '../lib/hooks';
+import { useChange, useShortcuts, useWidth } from '../lib/hooks';
 import { FilterIcon, FOLDER_HEIGHT, folderPath, GridViewIcon, ListViewIcon } from '../ui/graphics';
 import { Popover } from '../ui/overlay';
 import {
@@ -163,8 +163,9 @@ export function ProjectList({
   const visible = groups.flatMap((g) => (isCollapsed(g) ? [] : g.items));
   const current = visible.find((p) => p.id === selectedId) ?? visible[0];
 
-  useEffect(() => setSelectedId(null), [query, filters, groupBy]);
-  useEffect(() => setKeyboard(!!query.trim()), [query]);
+  // A new search, filter or grouping starts the selection over; typing a search selects with the keyboard.
+  useChange([query, filters, groupBy], () => setSelectedId(null));
+  useChange([query], () => setKeyboard(!!query.trim()));
 
   const select = (id: string) => {
     setKeyboard(true);

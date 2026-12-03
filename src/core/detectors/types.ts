@@ -246,7 +246,7 @@ export interface PackageJson {
 }
 
 export function allDeps(pkg: PackageJson): Record<string, string> {
-  return { ...(pkg.devDependencies ?? {}), ...(pkg.dependencies ?? {}) };
+  return { ...pkg.devDependencies, ...pkg.dependencies };
 }
 
 /** Dependencies from package.json; empty when there is none. */

@@ -26,6 +26,7 @@ import { noteTitle, noteToText, parseNote } from '../../../shared/notes';
 import { normalizeUrl } from '../../../shared/text';
 import type { Note } from '../../../shared/types';
 import { api, errorMessage, modKey } from '../lib/bridge';
+import { useLatest } from '../lib/hooks';
 import { noteTab, NoteTabShape, noteTabsWidth } from './graphics';
 import { TextDialog } from './item-dialogs';
 import { Menu, useToast } from './overlay';
@@ -78,8 +79,7 @@ const newTab = (): Tab => ({ key: `draft-${++drafts}`, body: '', visible: true }
  */
 function useNoteSaver(projectId: string, notes: Note[]) {
   const { show } = useToast();
-  const showRef = useRef(show);
-  showRef.current = show;
+  const showRef = useLatest(show);
   const ids = useRef(new Map(notes.map((n) => [n.id, n.id])));
   /** Keys of drafts hidden before their first save: they must never be created as visible. */
   const hiddenDrafts = useRef(new Set<string>());
@@ -88,17 +88,20 @@ function useNoteSaver(projectId: string, notes: Note[]) {
   const timer = useRef<number>(undefined);
 
   /** Resolves false when the job failed; the next jobs still run. */
-  const enqueue = useCallback((job: () => Promise<void>): Promise<boolean> => {
-    const result = queue.current.then(job).then(
-      () => true,
-      (err) => {
-        showRef.current(`The note was not saved: ${errorMessage(err)}`, 'danger');
-        return false;
-      },
-    );
-    queue.current = result.then(() => {});
-    return result;
-  }, []);
+  const enqueue = useCallback(
+    (job: () => Promise<void>): Promise<boolean> => {
+      const result = queue.current.then(job).then(
+        () => true,
+        (err) => {
+          showRef.current(`The note was not saved: ${errorMessage(err)}`, 'danger');
+          return false;
+        },
+      );
+      queue.current = result.then(() => {});
+      return result;
+    },
+    [showRef],
+  );
 
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -295,8 +298,7 @@ function NoteEditor({
   visible: boolean;
   onVisible: (v: boolean) => void;
 }) {
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  const onChangeRef = useLatest(onChange);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, defaultProtocol: 'https' } }),

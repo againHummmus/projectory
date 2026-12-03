@@ -3,6 +3,30 @@ import { flushSync } from 'react-dom';
 import type { ProjectActivity, ProjectSummary } from '../../../shared/types';
 import { api, bridge, isMac } from './bridge';
 
+/**
+ * A ref that always holds the latest value, for event handlers and effects that must not re-run when it changes
+ * (an inline callback from the parent). Updated after commit, never during render.
+ */
+export function useLatest<T>(value: T): RefObject<T> {
+  const ref = useRef(value);
+  useLayoutEffect(() => {
+    ref.current = value;
+  });
+  return ref;
+}
+
+/**
+ * Calls `onChange` during render when one of `deps` changes: React's "adjusting state when a prop changes", which
+ * resets state before the screen is painted, instead of an effect that paints the old state first.
+ */
+export function useChange(deps: unknown[], onChange: () => void) {
+  const [prev, setPrev] = useState(deps);
+  if (deps.length !== prev.length || deps.some((d, i) => !Object.is(d, prev[i]))) {
+    setPrev(deps);
+    onChange();
+  }
+}
+
 /** Project list + live activity streamed from main. */
 export function useProjects() {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
@@ -60,8 +84,7 @@ export function isTyping(target: EventTarget | null): boolean {
 }
 
 export function useShortcuts(shortcuts: Shortcut[], enabled = true) {
-  const ref = useRef(shortcuts);
-  ref.current = shortcuts;
+  const ref = useLatest(shortcuts);
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
@@ -77,7 +100,7 @@ export function useShortcuts(shortcuts: Shortcut[], enabled = true) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [enabled]);
+  }, [enabled, ref]);
 }
 
 /** Content width of an element, updated when it resizes. 0 until measured. */

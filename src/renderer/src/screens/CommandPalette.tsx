@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fuzzyScore } from '../../../shared/text';
 import type { ProjectSummary } from '../../../shared/types';
 import { modKey } from '../lib/bridge';
+import { useChange } from '../lib/hooks';
 import { Dialog } from '../ui/overlay';
 import { Kbd, StatusDot } from '../ui/primitives';
 
@@ -34,12 +35,11 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (open) {
-      setQuery('');
-      setActive(0);
-    }
-  }, [open]);
+  useChange([open], () => {
+    if (!open) return;
+    setQuery('');
+    setActive(0);
+  });
 
   const cmds: Command[] = useMemo(
     () => [
@@ -80,7 +80,7 @@ export function CommandPalette({
     return [...projectItems, ...cmdItems];
   }, [query, projects, cmds]);
 
-  useEffect(() => setActive(0), [query]);
+  useChange([query], () => setActive(0));
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active]);

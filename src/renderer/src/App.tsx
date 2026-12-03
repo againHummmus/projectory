@@ -3,7 +3,7 @@ import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } 
 import { type CrashReport, type Settings as SettingsT } from '../../shared/types';
 import { api, errorMessage, isMac, modKey } from './lib/bridge';
 import { plural } from './lib/format';
-import { useDarkTheme, useProjects, useShortcuts, withTransition } from './lib/hooks';
+import { useChange, useDarkTheme, useProjects, useShortcuts, withTransition } from './lib/hooks';
 import { CommandPalette } from './screens/CommandPalette';
 import { Onboarding } from './screens/Onboarding';
 import { ProjectCard } from './screens/ProjectCard';
@@ -85,7 +85,7 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
       .then((added) => added && show(`Found ${added} ${plural(added, 'new project', 'new projects')}`))
       .catch(() => {});
     void api.getPendingCrash().then(setCrash);
-  }, []);
+  }, [show]); // show is stable: this runs once per launch
 
   const updateSettings = async (patch: Partial<SettingsT>) => setSettings(await api.updateSettings(patch));
 
@@ -219,9 +219,7 @@ function NewIdeaDialog({
   onCreated: (id: string) => void;
 }) {
   const [name, setName] = useState('');
-  useEffect(() => {
-    if (open) setName('');
-  }, [open]);
+  useChange([open], () => open && setName(''));
   const create = async () => {
     if (!name.trim()) return;
     const p = await api.createProject({ name });

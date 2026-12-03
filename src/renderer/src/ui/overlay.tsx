@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { useLatest } from '../lib/hooks';
 import {
   createContext,
   useCallback,
@@ -125,8 +126,7 @@ function useFloating(open: boolean, close: () => void, align: Align, preferred: 
   const panel = useRef<HTMLDivElement>(null);
   const panelRef = useFadeOut(panel);
   const [pos, setPos] = useState({ top: 0, left: 0, placement: preferred, tail: 0 });
-  const closeRef = useRef(close);
-  closeRef.current = close;
+  const closeRef = useLatest(close);
 
   useLayoutEffect(() => {
     if (!open || !anchor.current || !panel.current) return;
@@ -159,7 +159,7 @@ function useFloating(open: boolean, close: () => void, align: Align, preferred: 
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [open]);
+  }, [open, closeRef]);
 
   return { anchor, panel, panelRef, pos };
 }
@@ -337,8 +337,7 @@ export function Dialog({
   const panel = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
   // Kept in a ref: with an inline onClose the effect below would move the focus on every keystroke.
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const onCloseRef = useLatest(onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -361,7 +360,7 @@ export function Dialog({
       window.removeEventListener('keydown', onKey, true);
       restoreFocus.current?.focus?.();
     };
-  }, [open]);
+  }, [open, onCloseRef]);
 
   if (!open) return null;
   return createPortal(

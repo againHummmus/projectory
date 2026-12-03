@@ -333,9 +333,6 @@ export function InlineText({
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
-  useEffect(() => {
     if (editing) {
       ref.current?.focus();
       ref.current?.select();
@@ -353,7 +350,10 @@ export function InlineText({
       <button
         type="button"
         className={`inline-text ${className} ${shown ? '' : 'inline-text--empty'}`}
-        onClick={() => setEditing(true)}
+        onClick={() => {
+          setDraft(value); // editing starts from the saved text
+          setEditing(true);
+        }}
         aria-label={`${ariaLabel}: edit`}
       >
         {shown || placeholder}
