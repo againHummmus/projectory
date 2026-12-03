@@ -1,5 +1,6 @@
 // Dialogs for things on a project card: link, local tool, external service, hand-typed stack, repository URL.
 import {
+  ChevronDown,
   Copy,
   ExternalLink,
   Eye,
@@ -33,7 +34,7 @@ import {
   type ToolType,
 } from '../../../shared/types';
 import { api } from '../lib/bridge';
-import { Dialog, useToast } from './overlay';
+import { Dialog, Menu, useToast } from './overlay';
 import { Button, Dot, IconButton, SecretWarning, Segmented, Switch } from './primitives';
 
 export const ENVIRONMENT_TONE: Record<Environment, Tone> = { production: 'green', staging: 'orange', other: 'gray' };
@@ -125,6 +126,7 @@ function Field({ label, hint, children, wide }: { label: string; hint?: string; 
   );
 }
 
+/** A dropdown in our own menu: the system list of a native <select> can't be styled. */
 function Select<T extends string>({
   value,
   options,
@@ -135,13 +137,20 @@ function Select<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <select className="input select" value={value} onChange={(e) => onChange(e.target.value as T)}>
-      {(Object.keys(options) as T[]).map((k) => (
-        <option key={k} value={k}>
-          {options[k]}
-        </option>
-      ))}
-    </select>
+    <Menu
+      matchWidth
+      items={(Object.keys(options) as T[]).map((k) => ({
+        label: options[k],
+        selected: k === value,
+        onSelect: () => onChange(k),
+      }))}
+      trigger={(t) => (
+        <button type="button" className="input select" aria-haspopup="menu" {...t}>
+          <span className="select__value">{options[value]}</span>
+          <ChevronDown className="select__chevron" size={16} />
+        </button>
+      )}
+    />
   );
 }
 

@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -170,6 +171,7 @@ export function Menu({
   align = 'start',
   placement = 'bottom',
   className = '',
+  matchWidth,
   onOpen,
 }: {
   trigger: (props: TriggerProps) => ReactNode;
@@ -177,6 +179,8 @@ export function Menu({
   align?: Align;
   placement?: Placement;
   className?: string;
+  /** At least as wide as the trigger (a dropdown under a form field). */
+  matchWidth?: boolean;
   /** Loads the items; the menu appears once they are ready. */
   onOpen?: () => Promise<void>;
 }) {
@@ -217,7 +221,14 @@ export function Menu({
             role="menu"
             tabIndex={-1}
             onMouseLeave={() => setActive(current)}
-            style={{ top: pos.top, left: pos.left, '--tail': `${pos.tail}px` } as React.CSSProperties}
+            style={
+              {
+                top: pos.top,
+                left: pos.left,
+                minWidth: matchWidth ? anchor.current?.offsetWidth : undefined,
+                '--tail': `${pos.tail}px`,
+              } as React.CSSProperties
+            }
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') setActive((a) => (a + 1) % items.length);
               else if (e.key === 'ArrowUp') setActive((a) => (a <= 0 ? items.length : a) - 1);
@@ -243,6 +254,7 @@ export function Menu({
                 {it.icon && <span className="menu__icon">{it.icon}</span>}
                 <span className="menu__label">{it.label}</span>
                 {it.hint && <span className="menu__hint">{it.hint}</span>}
+                {matchWidth && it.selected && <Check className="menu__check" size={14} />}
               </button>
             ))}
           </div>,
@@ -332,6 +344,8 @@ export function Dialog({
     if (!open) return;
     restoreFocus.current = document.activeElement as HTMLElement;
     const onKey = (e: KeyboardEvent) => {
+      // A menu or popover opened from the dialog closes itself first.
+      if ((e.target as Element | null)?.closest?.('.menu, .popover')) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();

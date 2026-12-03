@@ -490,21 +490,41 @@
   min-height: 72px;
   resize: vertical;
 }
+/* A form field that opens a Menu (item-dialogs.tsx). */
 .select {
-  appearance: none;
-  padding-right: var(--s-8);
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--text-3) 50%),
-    linear-gradient(-45deg, transparent 50%, var(--text-3) 50%);
-  background-position:
-    right 17px center,
-    right 12px center;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  padding-right: 10px;
+  text-align: left;
 }
-.select option {
-  background: var(--surface);
-  color: var(--text);
+.select__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select__chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.select[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+.select[aria-expanded='true'] .select__chevron {
+  transform: rotate(180deg);
+}
+/* The ring is for the keyboard; after a click the open menu already shows where you are. */
+.select:focus:not(:focus-visible) {
+  box-shadow: none;
+}
+.menu__check {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
 }
 .input-group {
   display: flex;
