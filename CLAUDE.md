@@ -23,7 +23,11 @@ npm run lint       # oxlint (React hooks rules included); warnings fail too
 npm run format     # prettier --write .   (format:check in CI)
 npm run check      # typecheck + lint + format:check + tests, what CI runs (plus build)
 npm run dist       # Windows NSIS installer into release/
+npm run gallery    # every screen state × light/dark + axe audit → .gallery/index.html (scripts/gallery/)
 ```
+
+The gallery runs the renderer in Edge/Chromium against a fake `window.bridge` (`scripts/gallery/mock-bridge.ts`, one
+scenario per state). A new screen state = a scenario there + a shot in `scripts/gallery/run.mts`.
 
 Lint is Oxlint, not ESLint: TypeScript 7 has no JS API, so typescript-eslint can't run. Config in `.oxlintrc.json`,
 formatting in `.prettierrc.json` (120 columns, single quotes, LF). Dense data lists keep `// prettier-ignore`. CI

@@ -206,12 +206,7 @@ export function OpenInButton({ project: p, variant }: { project: ProjectSummary;
         align="center"
         onOpen={load}
         trigger={(t) => (
-          <button
-            type="button"
-            className={`open-in open-in--${variant}`}
-            aria-label={`Open ${p.name} in an app`}
-            {...t}
-          >
+          <button type="button" className={`open-in open-in--${variant}`} aria-label={`Open in... ${p.name}`} {...t}>
             <span className="open-in__icon">
               <BracketsIcon size={variant === 'solid' ? 24 : 16} />
             </span>

@@ -329,8 +329,6 @@ export function ProjectList({
       ) : (
         <div
           className="project-groups"
-          role="listbox"
-          aria-label="Projects"
           ref={listRef}
           // Scrolling to the selected project moves it under a still mouse: that is not mouse use.
           onMouseMove={(e) => keyboard && (e.movementX || e.movementY) && setKeyboard(false)}
@@ -572,8 +570,7 @@ interface ItemProps {
 /** Attributes both views share. */
 const itemProps = ({ project, current, keyboard, onHover, onOpen }: ItemProps, className: string) => ({
   className: `${className} tone--${STATUS_TONE[project.status]} ${current && keyboard ? `${className}--selected` : ''}`,
-  role: 'option',
-  'aria-selected': current && keyboard,
+  'aria-current': (current && keyboard) || undefined,
   'data-project': project.id,
   onMouseEnter: onHover,
   onClick: onOpen,

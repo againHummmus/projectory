@@ -354,7 +354,7 @@ export function InlineText({
           setDraft(value); // editing starts from the saved text
           setEditing(true);
         }}
-        aria-label={`${ariaLabel}: edit`}
+        aria-label={`${shown || placeholder}, edit ${ariaLabel.toLowerCase()}`}
       >
         {shown || placeholder}
       </button>

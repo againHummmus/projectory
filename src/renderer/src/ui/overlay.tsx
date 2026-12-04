@@ -327,12 +327,15 @@ export function Dialog({
   children,
   className = '',
   labelledBy,
+  label,
 }: {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   className?: string;
   labelledBy?: string;
+  /** Accessible name when there is no visible title (use labelledBy otherwise). */
+  label?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
@@ -365,7 +368,14 @@ export function Dialog({
   if (!open) return null;
   return createPortal(
     <div ref={fadeOut} className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={panel} className={`dialog ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
+      <div
+        ref={panel}
+        className={`dialog ${className}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        aria-label={label}
+      >
         {children}
       </div>
     </div>,

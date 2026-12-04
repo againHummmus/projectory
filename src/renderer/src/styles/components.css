@@ -717,6 +717,10 @@
   color: var(--text);
   box-shadow: var(--shadow-sm);
 }
+/* Its own shadow above would hide the global focus ring. */
+.segmented__item:focus-visible {
+  box-shadow: var(--focus-ring);
+}
 .segmented__item .dot {
   width: 7px;
   height: 7px;

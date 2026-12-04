@@ -39,7 +39,8 @@ button {
 }
 button,
 select,
-[role='option'] {
+[role='option'],
+[data-project] {
   transition: var(--dissolve);
 }
 
@@ -47,6 +48,7 @@ button,
 select,
 a[href],
 [role='option'],
+[data-project],
 input[type='checkbox'] {
   cursor: pointer;
 }

@@ -220,7 +220,7 @@ export function Notes({
         <h2 className="section__title">Notes</h2>
       </div>
       <div className="notes__scroll">
-        <div className="notes__tabs" role="tablist" style={{ width: noteTabsWidth(tabs.length + 1) }}>
+        <div className="notes__tabs" style={{ width: noteTabsWidth(tabs.length + 1) }}>
           {tabs.map((tab, i) => {
             const on = tab.key === active.key;
             const title = noteTitle(tab.body);
@@ -231,8 +231,7 @@ export function Notes({
                 className={on ? 'note-tab--on' : ''}
                 zIndex={on ? tabs.length + 2 : tabs.length - i}
                 button={{
-                  role: 'tab',
-                  'aria-selected': on,
+                  'aria-current': on || undefined,
                   title: title || 'New note',
                   onClick: () => setActiveKey(tab.key),
                   children: <span className="note-tab__label">{title || 'New note'}</span>,
@@ -268,7 +267,7 @@ export function Notes({
           />
         </div>
       </div>
-      <div className="notes__card" role="tabpanel">
+      <div className="notes__card">
         <NoteEditor
           key={active.key}
           body={active.body}

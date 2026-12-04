@@ -94,7 +94,7 @@ export function CommandPalette({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} className="palette">
+    <Dialog open={open} onClose={onClose} className="palette" label="Quick switcher">
       <div className="palette__search">
         <Search size={16} />
         <input
@@ -114,7 +114,14 @@ export function CommandPalette({
         />
         <Kbd>Esc</Kbd>
       </div>
-      <div className="palette__list" role="listbox" ref={listRef}>
+      {/* Kept when empty: its fixed height stops the dialog from jumping. An empty listbox is invalid. */}
+      <div
+        className="palette__list"
+        role={items.length ? 'listbox' : undefined}
+        aria-label={items.length ? 'Projects and commands' : undefined}
+        ref={listRef}
+        tabIndex={items.length ? 0 : undefined}
+      >
         {items.length === 0 && <div className="palette__empty">Nothing found</div>}
         {items.map((item, i) => {
           const isActive = i === active;

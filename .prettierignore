@@ -6,3 +6,4 @@ package-lock.json
 test/fixtures/
 # Hand-wrapped prose
 *.md
+.gallery/

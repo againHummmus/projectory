@@ -184,6 +184,9 @@
   height: 36px;
   box-shadow: var(--shadow-sm);
 }
+.list-toolbar .btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
 .search {
   display: flex;
   align-items: center;
@@ -325,6 +328,9 @@
   background: var(--accent-soft);
   color: var(--accent);
   box-shadow: none;
+}
+.filters > .segmented .segmented__item:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .filter-popover {
