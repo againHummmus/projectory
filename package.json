@@ -1,6 +1,6 @@
 {
   "name": "projectory",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "All your projects in one window, and Claude knows about them everything you do.",
   "main": "out/main/index.js",
   "scripts": {
@@ -15,8 +15,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dist": "npm run build && electron-builder --win",
+    "dist:store": "npm run build && electron-builder --win appx --publish never",
     "dist:mac": "npm run build && electron-builder --mac",
-    "gallery": "node scripts/gallery/run.mts"
+    "gallery": "node scripts/gallery/run.mts",
+    "store-shots": "node scripts/store/run.mts"
   },
   "author": "",
   "license": "MIT",

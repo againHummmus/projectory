@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Projectory (store screenshots)</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Gallery mock first (defines window.bridge), then the showcase data, then the renderer. -->
+    <script type="module">
+      import '../gallery/mock-bridge.ts';
+      import './store-data.ts';
+      import '../../src/renderer/src/main.tsx';
+    </script>
+  </body>
+</html>

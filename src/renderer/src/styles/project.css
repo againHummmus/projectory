@@ -319,7 +319,7 @@ button.round-add:focus-visible {
 .empty-row,
 .empty-card {
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   background: var(--surface);
 }
 .empty-row {

@@ -19,8 +19,29 @@ function appDataDir(): string {
   }
 }
 
-export function defaultDataDir(): string {
+/**
+ * The package family name when running from the Microsoft Store package, else null. Windows installs it into
+ * ...\WindowsApps\<name>_<version>_<arch>_<resource>_<publisher hash>\, the family is <name>_<publisher hash>.
+ */
+export function storePackageFamily(execPath: string = process.execPath): string | null {
+  const m = /\\WindowsApps\\([^\\_]+)_[^\\_]*_[^\\_]*_[^\\_]*_([a-z0-9]{13})\\/i.exec(execPath);
+  return m ? `${m[1]}_${m[2]}` : null;
+}
+
+export function localAppDataDir(): string {
+  return process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+}
+
+/** The data folder of a regular (not Store) install. */
+export function unpackagedDataDir(): string {
   return path.join(appDataDir(), APP_DIR_NAME);
+}
+
+export function defaultDataDir(): string {
+  // Windows hides what a Store package writes to AppData in a private folder that Claude cannot see at that path.
+  // The package's own LocalState folder has one real path for both.
+  const family = process.platform === 'win32' ? storePackageFamily() : null;
+  return family ? path.join(localAppDataDir(), 'Packages', family, 'LocalState') : unpackagedDataDir();
 }
 
 export function legacyDataDir(): string {

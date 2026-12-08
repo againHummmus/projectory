@@ -360,12 +360,16 @@
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 9px; /* inside the 3px outline */
+  border-radius: var(--radius-md); /* inside the 3px outline */
   object-fit: contain;
 }
 .project-icon--sm {
   width: 42px;
   height: 42px;
+  border-radius: var(--radius-md);
+}
+.project-icon--sm img {
+  border-radius: var(--radius-sm);
 }
 .project-icon--md {
   width: 58px;

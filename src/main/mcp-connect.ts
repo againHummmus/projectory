@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { app } from 'electron';
+import { localAppDataDir, storePackageFamily } from '../core/paths';
 import {
   LEGACY_MCP_SERVER_NAME as LEGACY_NAME,
   MCP_SERVER_NAME as SERVER_NAME,
@@ -20,15 +21,25 @@ export interface LaunchConfig {
   env: Record<string, string>;
 }
 
+/** Must match the alias in build/appx-extensions.xml. */
+const STORE_ALIAS = 'projectory.exe';
+
 export function mcpLaunchConfig(dbPath: string): LaunchConfig {
+  const env = { ELECTRON_RUN_AS_NODE: '1', PROJECTORY_DB: dbPath, PROJECTORY_VERSION: app.getVersion() };
+  const family = storePackageFamily();
+  if (family) {
+    // The install folder of a Store package has the version in its name. The execution alias does not, and the
+    // inline script finds the server next to whatever version it started, so the entry survives updates.
+    return {
+      command: path.join(localAppDataDir(), 'Microsoft', 'WindowsApps', family, STORE_ALIAS),
+      args: ['-e', "require(process.resourcesPath + '/app.asar.unpacked/out/mcp/server.cjs')"],
+      env,
+    };
+  }
   const script = app.isPackaged
     ? path.join(process.resourcesPath, 'app.asar.unpacked', 'out', 'mcp', 'server.cjs')
     : path.join(app.getAppPath(), 'out', 'mcp', 'server.cjs');
-  return {
-    command: process.execPath,
-    args: [script],
-    env: { ELECTRON_RUN_AS_NODE: '1', PROJECTORY_DB: dbPath, PROJECTORY_VERSION: app.getVersion() },
-  };
+  return { command: process.execPath, args: [script], env };
 }
 
 const CONFIG_FILE = 'claude_desktop_config.json';

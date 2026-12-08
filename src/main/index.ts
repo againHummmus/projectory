@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electro
 import icon from '../../resources/icon.png?asset';
 import { openDatabase } from '../core/db';
 import { copyLegacyData } from '../core/legacy';
-import { defaultDataDir, defaultDbPath, legacyDataDir } from '../core/paths';
+import { defaultDataDir, defaultDbPath, legacyDataDir, unpackagedDataDir } from '../core/paths';
 import { Store } from '../core/store';
 import { API_METHODS, type Api } from '../shared/api';
 import { createApi } from './api';
@@ -77,6 +77,8 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     let store: Store;
     try {
+      // The Store version takes over the data of a regular install (a no-op in the regular install itself).
+      copyLegacyData(unpackagedDataDir(), defaultDataDir());
       copyLegacyData(legacyDataDir(), defaultDataDir());
       store = new Store(openDatabase(dbPath));
     } catch (err) {

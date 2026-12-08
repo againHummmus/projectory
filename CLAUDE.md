@@ -132,6 +132,13 @@ The app used to be called "Project Organizer". The first launch copies that data
 The MCP entry is `projectory`; an old `project-organizer` entry shows up as "Needs update", and Connect replaces it.
 `appId` in electron-builder.yml keeps the old value so the installer upgrades the old app instead of adding a second one.
 
+**Microsoft Store** (`npm run dist:store` → `release/*.appx`, the Store signs it; identity in `electron-builder.yml`):
+- The data folder is the package's `LocalState` (`core/paths.ts`): what a package writes to AppData is hidden from
+  Claude. The first launch copies the data of a regular install.
+- Claude starts the server through the execution alias (`build/appx-extensions.xml`), because the install folder has the
+  version in its name: `args = ['-e', "require(process.resourcesPath + …/server.cjs)"]`.
+- The Store rejects versions that start with 0. Tile icons are in `build/appx/`.
+
 "Connect" in the app (`main/mcp-connect.ts`):
 - Claude Desktop on Windows has three config locations, checked in order: `%LOCALAPPDATA%\Claude-Data\claude_<id>\`
   (current MSIX builds), `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\` (older MSIX), `%APPDATA%\Claude\`.
