@@ -44,7 +44,7 @@ src/core/     pure Node, no Electron. The single data layer used by BOTH main an
   db.ts         node:sqlite (built into Node 22+/Electron 45 — no native modules), migrations by user_version
   store.ts      the only module with SQL
   reader.ts     read model: store + live disk/git data → ProjectSummary / ProjectDetail, resolve(), search()
-  tools.ts      local tools: detects editor / Unity / dev server, merges them with the user's edits
+  tools.ts      local tools: detects editor / Unity, merges them with the user's edits
   icon.ts       finds the project's own icon in its folder
   legacy.ts     first launch after the rename: copies the "Project Organizer" database
   scanner.ts    finds project folders under roots

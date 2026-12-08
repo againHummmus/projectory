@@ -1,4 +1,4 @@
-﻿// Store slides: 1920Ã—1080 layouts (rendered at 2x) around raw app captures. Copy = the theses of projectory.website.
+// Store slides: 1920Ã—1080 layouts (rendered at 2x) around raw app captures. Copy = the theses of projectory.website.
 
 export interface Assets {
   fonts: string;
@@ -37,7 +37,7 @@ export const SLIDES: Slide[] = [
   {
     name: 'one-card', bg: 'amber', layout: 'left',
     title: 'Everything about a project on one card',
-    sub: 'Production and staging links, the dev server, the Supabase project, the Figma file, your notes. Claude reads the same card.',
+    sub: 'Production and staging links, the Supabase project, the Figma file, your notes. Claude reads the same card.',
     points: ['Links', 'Local tools', 'Services + MCP ids', 'Notes'],
     window: { shot: 'card', theme: 'light', w: 1440, h: 1000 },
   },
@@ -139,11 +139,11 @@ function claude(s: Slide, a: Assets): string {
     </div>
     <div class="claude-stage">
       <div class="chat">
-        <div class="msg msg--you"><b>You</b>Run Glisk locally and check last night's sign-ups in its database.</div>
+        <div class="msg msg--you"><b>You</b>Check last night's sign-ups in Glisk's database.</div>
         <div class="call"><span class="ok"></span><code>projectory</code> get_project <em>"Glisk"</em></div>
         <div class="call"><span class="ok"></span><code>supabase</code> execute_sql <em>project: glisk-prod</em></div>
-        <div class="msg msg--claude"><b>Claude</b>Glisk is in <code>~\\Projects\\Personal\\glisk</code> on <code>feat/widget</code>. I started
-          <code>npx expo start</code> on :8081 and queried Supabase project <code>glisk-prod</code>: 41 sign-ups since midnight.</div>
+        <div class="msg msg--claude"><b>Claude</b>Glisk is in <code>~\\Projects\\Personal\\glisk</code>, and its database is Supabase project
+          <code>glisk-prod</code>. I queried it: 41 sign-ups since midnight.</div>
       </div>
       <div class="panel" style="width:${crop.w * k}px;height:${crop.h * k}px">
         <img src="${a.raw}/settings-dark.png" style="width:${1440 * k}px;left:${-crop.x * k}px;top:${-crop.y * k}px">

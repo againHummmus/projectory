@@ -522,7 +522,7 @@ function Tools({
         <EmptyRow
           icon={Monitor}
           title="No local tools yet"
-          text="Pick the project folder — your editor, Unity and dev servers are found automatically."
+          text="Pick the project folder — your editor and Unity are found automatically."
           actions={
             <>
               <Button onClick={() => void add()}>Add manually</Button>

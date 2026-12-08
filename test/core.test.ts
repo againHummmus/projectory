@@ -429,7 +429,7 @@ describe('local tools', () => {
   const files = (name: string) => createProjectFiles(path.join(FIXTURES, name));
   const names = (name: string) => detectTools(files(name), { editor: 'vscode' }).map((t) => t.name);
 
-  it('finds the editor, Unity and dev servers', () => {
+  it('finds the editor and Unity, but guesses no dev server', () => {
     expect(names('unity-game')).toEqual(['VS Code', 'Unity']);
     expect(names('flutter-app')).toEqual(['VS Code']);
     const dir = tempDir();
@@ -437,10 +437,7 @@ describe('local tools', () => {
       path.join(dir, 'package.json'),
       JSON.stringify({ scripts: { dev: 'vite --port 4000' }, devDependencies: { vite: '^8.0.0' } }),
     );
-    expect(detectTools(createProjectFiles(dir), { editor: 'cursor' })).toMatchObject([
-      { name: 'Cursor', target: dir },
-      { name: 'Dev server', target: 'localhost:4000' },
-    ]);
+    expect(detectTools(createProjectFiles(dir), { editor: 'cursor' })).toMatchObject([{ name: 'Cursor', target: dir }]);
   });
 
   it('replaces a detected tool with the edited copy and flags missing paths', () => {

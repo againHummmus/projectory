@@ -3,35 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ProjectFiles } from './detectors/types';
-import { allDeps, type PackageJson } from './detectors/types';
 import { redactHome } from './paths';
 import { EDITOR_LABELS, type DetectedTool, type ProjectTool, type Settings, type Tool } from '../shared/types';
-
-/** Default dev server ports. First match wins, so meta-frameworks go before the bundler they use. */
-const DEV_SERVERS: [dep: string, port: number][] = [
-  ['next', 3000],
-  ['nuxt', 3000],
-  ['astro', 4321],
-  ['@remix-run/dev', 5173],
-  ['@sveltejs/kit', 5173],
-  ['@angular/cli', 4200],
-  ['gatsby', 8000],
-  ['expo', 8081],
-  ['react-scripts', 3000],
-  ['vite', 5173],
-];
-
-function detectDevServer(files: ProjectFiles): DetectedTool | null {
-  const pkg = files.json<PackageJson>('package.json');
-  const script = pkg?.scripts?.dev ?? pkg?.scripts?.start;
-  if (!pkg || typeof script !== 'string') return null;
-  const deps = allDeps(pkg);
-  if (deps.electron) return null; // the dev server is internal, the app opens its own window
-  const known = DEV_SERVERS.find(([dep]) => deps[dep]);
-  if (!known) return null;
-  const custom = /(?:--port[ =]|-p )(\d{2,5})\b/.exec(script)?.[1];
-  return { key: 'dev-server', name: 'Dev server', type: 'server', target: `localhost:${custom ?? known[1]}` };
-}
 
 export function detectTools(files: ProjectFiles, settings: Pick<Settings, 'editor'>): DetectedTool[] {
   const tools: DetectedTool[] = [
@@ -42,16 +15,9 @@ export function detectTools(files: ProjectFiles, settings: Pick<Settings, 'edito
       target: files.dir,
     },
   ];
-  // The project folder first, then its parts ("web", "apps/site"). One of each kind is enough.
-  const places = [files, ...files.parts()];
-  const unity = places.find((f) => f.has('ProjectSettings/ProjectVersion.txt'));
+  // The project folder first, then its parts ("game", "apps/client").
+  const unity = [files, ...files.parts()].find((f) => f.has('ProjectSettings/ProjectVersion.txt'));
   if (unity) tools.push({ key: 'unity', name: 'Unity', type: 'engine', target: unity.dir });
-  for (const place of places) {
-    const server = detectDevServer(place);
-    if (!server) continue;
-    tools.push(server);
-    break;
-  }
   return tools;
 }
 

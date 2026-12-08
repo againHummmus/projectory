@@ -6,7 +6,6 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createProjectFiles, detectStack } from '../src/core/detectors';
 import { findProjectIcon } from '../src/core/icon';
-import { detectTools } from '../src/core/tools';
 import { hasMainStack, technologyName } from '../src/shared/technologies';
 
 /** Path -> content. A path that ends with "/" is an empty folder. */
@@ -331,9 +330,8 @@ describe('projects made of several parts', () => {
     ]);
   });
 
-  it('finds the dev server and the icon there too', () => {
+  it('finds the icon there too', () => {
     const files = createProjectFiles(project(jobRadar));
-    expect(detectTools(files, { editor: 'vscode' }).map((t) => t.target)).toEqual([files.dir, 'localhost:3000']);
     expect(path.relative(fs.realpathSync(files.dir), findProjectIcon(files)!)).toBe(
       path.join('web', 'public', 'logo.png'),
     );

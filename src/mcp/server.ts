@@ -24,7 +24,7 @@ export const TOOL_DESCRIPTIONS = {
   get_project:
     'Get the full card of ONE project: status, folder path, tech stack and libraries (with the subfolder each part lives in), ' +
     'hosting and CI configs, design files, package managers, links (production, staging…), ' +
-    'local tools (editor, Unity, dev server address), ' +
+    'local tools (editor, Unity and the ones the user added), ' +
     "services with links, MCP ids and notes on what they are for (database, design file, tracker, hosting…; for example the Supabase project id to pass to the user's Supabase MCP), " +
     "the user's notes about the project and live git state (branch, list of uncommitted files, unpushed commits, recent commits, GitHub URL). " +
     'Use it for any question about a specific project: its stack, where its database or design lives, which service does what, how to run it, what the user wrote down about it. ' +

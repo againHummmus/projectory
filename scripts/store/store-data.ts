@@ -157,7 +157,6 @@ const CARD = detail(glisk, {
   ],
   tools: [
     { id: 'detected:vscode', detectedKey: 'vscode', stored: false, name: 'VS Code', type: 'editor', target: `${ROOT}\\Personal\\glisk`, displayTarget: '~\\Projects\\Personal\\glisk', missing: false, note: '', noteVisible: true },
-    { id: 'detected:expo', detectedKey: 'expo', stored: false, name: 'Expo dev server', type: 'server', target: 'npx expo start', displayTarget: 'npx expo start · localhost:8081', missing: false, note: '', noteVisible: true },
   ],
   services: [
     service('s1', 0, { name: 'Supabase', url: 'https://supabase.com/dashboard/project/glisk-prod', type: 'database', mcpId: 'glisk-prod', note: 'Database and auth' }),

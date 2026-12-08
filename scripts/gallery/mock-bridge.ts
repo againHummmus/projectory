@@ -132,7 +132,6 @@ const FULL_CARD = detail(byId('glisk'), {
   ],
   tools: [
     { id: 'detected:vscode', detectedKey: 'vscode', stored: false, name: 'VS Code', type: 'editor', target: `${ROOT}\\Personal\\glisk`, displayTarget: '~\\Projects\\Personal\\glisk', missing: false, note: '', noteVisible: true },
-    { id: 'detected:expo', detectedKey: 'expo', stored: false, name: 'Expo dev server', type: 'server', target: 'localhost:8081', displayTarget: 'localhost:8081', missing: false, note: '', noteVisible: true },
     { id: 't3', detectedKey: null, stored: true, name: 'Figma desktop', type: 'app', target: 'C:\\Apps\\Figma\\Figma.exe', displayTarget: 'C:\\Apps\\Figma\\Figma.exe', missing: true, note: 'Moved to another disk', noteVisible: false },
   ],
   services: [

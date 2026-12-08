@@ -6,7 +6,7 @@ where everything lives and which service does what.
 - **Finds projects on its own.** Point it at your folders and it finds the projects, their icon, stack and libraries,
   git and last activity. Every launch picks up new ones. View them as folders or a list, grouped the same way as your
   folders on disk, and filter by status and technology.
-- **Project card.** Links to production and staging, local tools (your editor, Unity and dev server are found for you),
+- **Project card.** Links to production and staging, local tools (your editor and Unity are found for you),
   services (design, database, tracker…) with MCP IDs, rich text notes, uncommitted files and commits of any branch.
 - **Open in…** Open a project in VS Code, VSCodium, Cursor, Windsurf or Unity.
 - **Claude knows what you know.** A local read-only MCP server: `list_projects`, `get_project`, `search`.
