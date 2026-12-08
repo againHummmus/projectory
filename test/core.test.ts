@@ -648,6 +648,22 @@ describe('git branches', () => {
     expect(await getCommits(dir, 5, '--all')).toEqual([]);
     expect((await getGitInfo(dir))?.branch).toBe('main');
   }, 20000);
+
+  it('says there are more commits only when some did not fit', async () => {
+    const dir = tempDir();
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd: dir,
+        stdio: 'pipe',
+      });
+    git('init', '-b', 'main');
+    for (const subject of ['one', 'two']) git('commit', '--allow-empty', '-m', subject);
+    expect(await getGitInfo(dir, 2)).toMatchObject({ moreCommits: false });
+    git('commit', '--allow-empty', '-m', 'three');
+    const info = await getGitInfo(dir, 2);
+    expect(info?.moreCommits).toBe(true);
+    expect(info?.commits.map((c) => c.subject)).toEqual(['three', 'two']);
+  }, 20000);
 });
 
 describe('link preview parsing', () => {

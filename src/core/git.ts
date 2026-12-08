@@ -114,7 +114,7 @@ async function getBranches(dir: string): Promise<string[]> {
 export async function getGitInfo(dir: string, commitCount = 5): Promise<GitInfo | null> {
   const [status, commits, branches, remote] = await Promise.all([
     getGitStatus(dir),
-    getCommits(dir, commitCount),
+    getCommits(dir, commitCount + 1), // one extra tells whether there is anything to expand
     getBranches(dir),
     runGit(dir, ['remote', 'get-url', 'origin']),
   ]);
@@ -125,7 +125,8 @@ export async function getGitInfo(dir: string, commitCount = 5): Promise<GitInfo 
     changedFiles: status.changedPaths.length,
     changes: status.changes.slice(0, 200),
     ahead: status.ahead,
-    commits,
+    commits: commits.slice(0, commitCount),
+    moreCommits: commits.length > commitCount,
     branches,
     remoteUrl: remoteUrl && /:\/\/[^/]*:[^@/]*@/.test(remoteUrl) ? null : remoteUrl, // never expose embedded credentials
     webUrl: remoteToWebUrl(remoteUrl),

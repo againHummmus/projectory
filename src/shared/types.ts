@@ -205,6 +205,8 @@ export interface GitInfo {
   /** Commits not pushed to the upstream branch; null when there is no upstream. */
   ahead: number | null;
   commits: GitCommit[];
+  /** The checked out branch has older commits than the ones in `commits`. */
+  moreCommits: boolean;
   /** Local branches, most recently used first. */
   branches: string[];
   remoteUrl: string | null;

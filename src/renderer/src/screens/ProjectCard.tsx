@@ -805,8 +805,7 @@ function Timeline({ projectId, git, branch }: { projectId: string; git: GitInfo;
   if (!all.length) return <div className="timeline timeline--empty">No commits yet.</div>;
 
   const commits = expanded ? all : all.slice(0, COLLAPSED);
-  // A full page most likely has more commits behind it.
-  const canExpand = !!branch && (loaded ? loaded.length > COLLAPSED : all.length >= COLLAPSED);
+  const canExpand = !!branch && (loaded ? loaded.length > COLLAPSED : git.moreCommits);
   return (
     <div className={`timeline ${canExpand && !expanded ? 'timeline--faded' : ''}`}>
       <ol>

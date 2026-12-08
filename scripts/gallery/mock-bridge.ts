@@ -156,6 +156,7 @@ const FULL_CARD = detail(byId('glisk'), {
     ],
     ahead: 2,
     commits: COMMITS,
+    moreCommits: true,
     branches: ['feat/widget', 'main', 'fix/timezone'],
     remoteUrl: 'git@github.com:me/glisk.git',
     webUrl: 'https://github.com/me/glisk',
