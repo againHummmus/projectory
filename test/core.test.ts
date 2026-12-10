@@ -259,15 +259,19 @@ describe('reader', () => {
     expect(claude.search('edited')).toHaveLength(1);
   });
 
-  it('uses the manual stack only while nothing is detected', () => {
+  it('adds the manual stack to the detected one', () => {
     const idea = reader.resolve('tracker').project!;
     store.updateProject(idea.id, { manualStack: ['Expo', 'Supabase'] });
-    store.updateProject(reader.resolve('glisk').project!.id, { manualStack: ['Cobol'] });
+    store.updateProject(reader.resolve('glisk').project!.id, { manualStack: ['nextjs', 'Cobol'] });
     const byName = Object.fromEntries(reader.listSummaries().map((p) => [p.name, p]));
     expect(byName['Habit tracker'].stack).toEqual([
       { id: 'manual', label: 'Expo', details: ['Supabase'], category: 'platform' },
     ]);
     expect(byName.glisk.stack[0].label).toBe('Next.js 15');
+    // "nextjs" is already detected as "Next.js 15".
+    expect(byName.glisk.stack.filter((s) => s.id === 'manual')).toEqual([
+      { id: 'manual', label: 'Cobol', details: [], category: 'platform' },
+    ]);
   });
 
   it('searches services, notes and READMEs', () => {

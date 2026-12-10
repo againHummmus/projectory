@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createProjectFiles, detectStack } from '../src/core/detectors';
 import { findProjectIcon } from '../src/core/icon';
-import { hasMainStack, technologyName } from '../src/shared/technologies';
+import { technologyName } from '../src/shared/technologies';
 
 /** Path -> content. A path that ends with "/" is an empty folder. */
 type Files = Record<string, string | Buffer | object>;
@@ -367,11 +367,9 @@ describe('projects made of several parts', () => {
     expect(names).not.toContain('React 19');
   });
 
-  it('puts git, hosting and package managers last, and does not count them as a stack', () => {
+  it('puts git, hosting and package managers last', () => {
     const tooling = detectStack(project({ '.git/': '', 'vercel.json': {}, 'CLAUDE.md': '' }));
     expect(tooling.map((s) => s.label)).toEqual(['Vercel', 'Claude Code', 'Git']);
-    expect(hasMainStack(tooling)).toBe(false);
-    expect(hasMainStack(detectStack(project({ '.git/': '', 'go.mod': '' })))).toBe(true);
   });
 });
 

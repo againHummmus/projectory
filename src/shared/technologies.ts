@@ -2,13 +2,6 @@
 
 import type { StackInfo } from './types';
 
-/**
- * Whether the stack says what the project is made of. Git, hosting and package managers alone do not:
- * the stack typed by hand is still needed then.
- */
-export const hasMainStack = (stack: StackInfo[]): boolean =>
-  stack.some((s) => s.category !== 'infrastructure' && s.category !== 'tooling');
-
 export type Tone = 'green' | 'pink' | 'orange' | 'blue' | 'gray' | 'red';
 
 /** "Next.js 15" -> "Next.js", "Expo SDK 54" -> "Expo", "Unity 6000.0.23f1" -> "Unity". "AI SDK" stays as it is. */
@@ -77,4 +70,17 @@ export function technologyTone(label: string): Tone {
   let hash = 0;
   for (const ch of key) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
   return FALLBACK[hash % FALLBACK.length];
+}
+
+/**
+ * Adds the technologies typed by hand to the detected ones, without repeating them in another spelling or version.
+ * They go after what the project is made of and before hosting and tooling.
+ */
+export function withManualStack(detected: StackInfo[], manual: string[]): StackInfo[] {
+  const found = new Set(detected.flatMap((s) => [s.label, ...s.details]).map(technologyKey));
+  const [label, ...details] = manual.filter((name) => !found.has(technologyKey(name)));
+  if (!label) return detected;
+  const end = detected.findIndex((s) => s.category === 'infrastructure' || s.category === 'tooling');
+  const at = end === -1 ? detected.length : end;
+  return [...detected.slice(0, at), { id: 'manual', label, details, category: 'platform' }, ...detected.slice(at)];
 }

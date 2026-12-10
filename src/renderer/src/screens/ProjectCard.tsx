@@ -19,7 +19,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { hasMainStack } from '../../../shared/technologies';
 import { linkEnvironment, normalizeUrl, prettyUrl } from '../../../shared/text';
 import {
   STATUSES,
@@ -234,7 +233,6 @@ function TopBar({
 function Hero({ project: p, run, confirm }: { project: ProjectDetail; run: Runner; confirm: Confirm }) {
   const [editingStack, setEditingStack] = useState(false);
   const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(p.id, patch));
-  const manual = p.stack[0]?.id === 'manual';
 
   return (
     <header className="hero">
@@ -244,11 +242,9 @@ function Hero({ project: p, run, confirm }: { project: ProjectDetail; run: Runne
           <div className="hero__info">
             <div className="hero__stack">
               <StackChips stack={p.stack} />
-              {(manual || !hasMainStack(p.stack)) && (
-                <button className="chip chip--button tone--gray" onClick={() => setEditingStack(true)}>
-                  {manual ? 'Edit' : '+ Add stack'}
-                </button>
-              )}
+              <button className="chip chip--button tone--gray" onClick={() => setEditingStack(true)}>
+                {p.record.manualStack.length ? 'Edit stack' : '+ Add stack'}
+              </button>
             </div>
             <div className="hero__title-row">
               <InlineText
@@ -282,7 +278,7 @@ function Hero({ project: p, run, confirm }: { project: ProjectDetail; run: Runne
         <TextDialog
           title="Stack"
           label="Technologies, separated by commas"
-          hint="Used until a linked folder shows the real stack."
+          hint="Shown together with what is found in the project folder."
           initial={p.record.manualStack.join(', ')}
           placeholder="Expo, TypeScript, Supabase"
           onClose={() => setEditingStack(false)}

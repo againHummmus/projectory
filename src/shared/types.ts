@@ -29,7 +29,7 @@ export interface ProjectRecord {
   /** Manual override; null means "take from package.json / README". */
   description: string | null;
   status: ProjectStatus;
-  /** Typed by hand; used only while nothing is detected on disk (ideas). */
+  /** Typed by hand; shown together with the detected stack. */
   manualStack: string[];
   /** Keys of detected tools the user deleted: they are not shown, although they are still found on disk. */
   deletedTools: string[];

@@ -8,7 +8,7 @@ import { readIdentity, readReadme } from './identity';
 import { searchDocs, type SearchDoc, type SearchHit } from './search';
 import type { Store } from './store';
 import { noteTitle, noteToText } from '../shared/notes';
-import { hasMainStack } from '../shared/technologies';
+import { withManualStack } from '../shared/technologies';
 import { fuzzyScore } from '../shared/text';
 import { folderGroup } from './paths';
 import { detectTools, mergeTools } from './tools';
@@ -104,10 +104,7 @@ export class ProjectReader {
       }
       stack = this.stack(files);
     }
-    if (!hasMainStack(stack) && record.manualStack.length) {
-      const [label, ...details] = record.manualStack;
-      stack = [{ id: 'manual', label, details, category: 'platform' }, ...stack];
-    }
+    stack = withManualStack(stack, record.manualStack);
     if (!name) name = record.path ? (record.path.split(/[\\/]/).filter(Boolean).pop() ?? 'Untitled') : 'Untitled';
 
     const keywords = [
