@@ -41,7 +41,16 @@ function camAt(keys: Key[], t: number): Required<Cam> {
 }
 
 /** Puts world point (ax, ay) at screen point (px, py), scaled and turned around that point. */
-function place(world: HTMLElement, dots: HTMLElement, ax: number, ay: number, px: number, py: number, s: number, r = 0) {
+function place(
+  world: HTMLElement,
+  dots: HTMLElement,
+  ax: number,
+  ay: number,
+  px: number,
+  py: number,
+  s: number,
+  r = 0,
+) {
   world.style.transform = `translate(${px}px,${py}px) rotate(${r}deg) scale(${s}) translate(${-ax}px,${-ay}px)`;
   // The app's dotted canvas (18 px grid, screens.css), anchored to the world so it zooms with it.
   dots.style.backgroundImage = `radial-gradient(circle, var(--canvas-dot) ${0.75 * s}px, transparent ${s}px)`;
@@ -51,7 +60,10 @@ function place(world: HTMLElement, dots: HTMLElement, ax: number, ay: number, px
 const center = (world: HTMLElement, dots: HTMLElement, c: Required<Cam>) =>
   place(world, dots, c.cx, c.cy, W / 2, CY, c.s, c.r);
 
-const toScreen = (c: Required<Cam>, x: number, y: number) => ({ x: W / 2 + (x - c.cx) * c.s, y: CY + (y - c.cy) * c.s });
+const toScreen = (c: Required<Cam>, x: number, y: number) => ({
+  x: W / 2 + (x - c.cx) * c.s,
+  y: CY + (y - c.cy) * c.s,
+});
 
 // ---------- geometry from the real screens ----------
 const L = layout['list-light'];
@@ -62,6 +74,15 @@ const listIcon = { x: L.icon!.x + L.icon!.width / 2, y: L.icon!.y + L.icon!.heig
 const cardIcon = { x: C.icon!.x + C.icon!.width / 2, y: C.icon!.y + C.icon!.height / 2 };
 const ICON_RATIO = 52 / 118; // the orange tile on a folder card vs. on the project screen
 const toggle = { x: C.claude!.x + C.claude!.width / 2, y: C.claude!.y + C.claude!.height / 2 };
+// Where the camera stops on the project screen, from the boxes capture.mts measured (layout.json).
+const mid = (b: { x: number; y: number; width: number; height: number }) => ({
+  x: b.x + b.width / 2,
+  y: b.y + b.height / 2,
+});
+const head = { x: (C.icon!.x + C.links!.x + C.links!.width) / 2, y: C.icon!.y + C.icon!.height / 2 };
+const toolsAt = mid(C.tools!);
+const servicesAt = mid(C.services!);
+const notesAt = { x: C.notes!.x + C.notes!.width / 2, y: C.notes!.y + 130 };
 
 /** Folder outline of the app (ui/graphics.tsx). */
 const folderPath = (w: number, h: number) =>
@@ -101,13 +122,13 @@ const LIST_CAM: Key[] = [
 const MATCH = { from: 12.95, to: 13.4 }; // list -> project screen, locked on the icon
 const CARD_CAM: Key[] = [
   { t: MATCH.to, cx: cardIcon.x, cy: cardIcon.y, s: 3.4 * ICON_RATIO, r: 6.6 },
-  { t: 14.4, cx: 392, cy: 240, s: 1.6 },
-  { t: 15.3, cx: 396, cy: 242, s: 1.63, ease: sine },
-  { t: 16.0, cx: 398, cy: 458, s: 1.6 },
-  { t: 16.6, cx: 402, cy: 460, s: 1.62, ease: sine },
-  { t: 17.2, cx: 398, cy: 610, s: 1.6 },
-  { t: 17.6, cx: 402, cy: 612, s: 1.62, ease: sine },
-  { t: 18.3, cx: 780, cy: 810, s: 1.4 },
+  { t: 14.4, cx: head.x, cy: head.y, s: 1.6 },
+  { t: 15.3, cx: head.x + 4, cy: head.y + 2, s: 1.63, ease: sine },
+  { t: 16.0, cx: toolsAt.x, cy: toolsAt.y, s: 1.6 },
+  { t: 16.6, cx: toolsAt.x + 4, cy: toolsAt.y + 2, s: 1.62, ease: sine },
+  { t: 17.2, cx: servicesAt.x, cy: servicesAt.y, s: 1.6 },
+  { t: 17.6, cx: servicesAt.x + 4, cy: servicesAt.y + 2, s: 1.62, ease: sine },
+  { t: 18.3, cx: notesAt.x, cy: notesAt.y, s: 1.4 },
   { t: 19.1, cx: toggle.x, cy: toggle.y, s: 2.6 },
 ];
 const NIGHT = { from: 18.75, to: 19.75 };
@@ -119,6 +140,8 @@ interface Headline {
   top?: number;
   sub?: boolean;
   dark?: boolean;
+  /** Seconds between words; the default 0.07 is for six words. */
+  stagger?: number;
 }
 const HEADLINES: Headline[] = [
   { text: 'Links here, notes there,\npaths somewhere else.', in: -0.4, out: 4.35 },
@@ -126,7 +149,16 @@ const HEADLINES: Headline[] = [
   { text: 'Every project.\nOne calm window.', in: 8.9, out: 12.3 },
   { text: 'Open one.\nIt’s all there.', in: 13.7, out: 18.45 },
   { text: 'Claude reads it too.', in: 19.6, out: 23.95, top: 330, dark: true },
-  { text: 'Through a local, read-only\nMCP server.', in: 20.05, out: 23.95, top: 440, sub: true, dark: true },
+  // Nine words revealed over the same 0.35 s as the six of the first cut, so the line lands with the soundtrack.
+  {
+    text: 'Through a local MCP server.\nIt writes only when asked.',
+    in: 20.05,
+    out: 23.95,
+    top: 440,
+    sub: true,
+    dark: true,
+    stagger: 0.35 / 8,
+  },
 ];
 
 const CAPTIONS: [string, number, number][] = [
@@ -161,8 +193,10 @@ const BITS: Bit[] = [
   { text: 'eas submit --platform ios', mono: true, sx: 735, sy: 1690, rot: 3 },
 ];
 const ICONS: Record<Icon, string> = {
-  folder: '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/>',
-  branch: '<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5" r="1.5"/><path d="M4.5 5v6M11.5 6.5c0 3-7 2-7 4.5"/>',
+  folder:
+    '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/>',
+  branch:
+    '<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5" r="1.5"/><path d="M4.5 5v6M11.5 6.5c0 3-7 2-7 4.5"/>',
   terminal: '<path d="M3 4.5l3.5 3.5L3 11.5M8.5 12h5"/>',
   bolt: '<path d="M9 1.5L3 9h4.5L7 14.5 13 7H8.5z" fill="#3ecf8e" stroke="none"/>',
 };
@@ -291,8 +325,11 @@ function build(): Built {
     }
   }
 
-  $('#leaf-pink').setAttribute('d', leaf(18, 0, 398, 150));
-  $('#leaf-orange').setAttribute('d', leaf(6, 34, 420, 150));
+  // Three whole folders sharing the bottom edge: the blue one covers the others at rest, and while they fly in
+  // each reads as a folder rather than a strip.
+  const bottom = 76 + 270;
+  $('#leaf-pink').setAttribute('d', leaf(18, 0, 398, bottom));
+  $('#leaf-orange').setAttribute('d', leaf(6, 34, 420, bottom - 34));
   $('#leaf-blue').setAttribute('d', leaf(0, 76, 432, 270));
 
   return { bits, heads, caps, answer, folderLen: path.getTotalLength() };
@@ -425,7 +462,8 @@ export function render(t: number) {
     if (!live) continue;
     el.style.opacity = String(1 - gone);
     el.style.transform = `translateY(${-gone * 14}px)`;
-    ws.forEach((w, i) => rise(w, out(prog(t, h.in + i * 0.07, h.in + i * 0.07 + 0.85))));
+    const step = h.stagger ?? 0.07;
+    ws.forEach((w, i) => rise(w, out(prog(t, h.in + i * step, h.in + i * step + 0.85))));
   }
 }
 
@@ -438,9 +476,12 @@ declare global {
 }
 window.ready = (async () => {
   await Promise.all(
-    ['400 36px "Inter Variable"', '600 36px "Inter Variable"', '600 78px "Archivo Variable"', '900 200px "Archivo Variable"'].map(
-      (f) => document.fonts.load(f),
-    ),
+    [
+      '400 36px "Inter Variable"',
+      '600 36px "Inter Variable"',
+      '600 78px "Archivo Variable"',
+      '900 200px "Archivo Variable"',
+    ].map((f) => document.fonts.load(f)),
   );
   await document.fonts.ready;
   await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));

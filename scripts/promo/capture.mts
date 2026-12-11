@@ -13,7 +13,7 @@ const out = path.join(repo, '.promo', 'shots');
 mkdirSync(out, { recursive: true });
 
 type Box = { x: number; y: number; width: number; height: number };
-const box = async (l: Locator): Promise<Box | null> => (await l.count()) ? l.first().boundingBox() : null;
+const box = async (l: Locator): Promise<Box | null> => ((await l.count()) ? l.first().boundingBox() : null);
 
 interface Shot {
   name: string;
@@ -41,11 +41,10 @@ const measureCard = async (p: Page) => ({
   icon: await box(p.locator('.project-icon')),
   title: await box(p.getByRole('heading', { name: 'Glisk' })),
   links: await box(p.locator('.app-links')),
-  tools: await box(p.getByText('Local tools', { exact: true })),
-  services: await box(p.getByText('External services', { exact: true })),
-  notes: await box(p.getByText('Notes', { exact: true })),
-  claude: await box(p.getByText('Visible to Claude', { exact: true })),
-  activity: await box(p.getByText('Activity', { exact: true })),
+  services: await box(p.locator('.rail-section', { hasText: 'Services' })),
+  tools: await box(p.locator('.rail-section', { hasText: 'Local tools' })),
+  notes: await box(p.locator('.note-editor')),
+  claude: await box(p.locator('.note-editor__visible')),
 });
 
 const SHOTS: Shot[] = [
