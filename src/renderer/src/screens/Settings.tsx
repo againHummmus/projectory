@@ -86,7 +86,10 @@ export function Settings({
         </div>
       </Group>
 
-      <Group title="Claude" text="Local, read-only MCP server. Three tools: project list, project card, and search.">
+      <Group
+        title="Claude"
+        text="Local MCP server. Claude reads the project list, cards and search, and when you ask, adds notes, links and tools."
+      >
         <McpConnect />
       </Group>
 

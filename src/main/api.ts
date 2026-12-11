@@ -25,6 +25,7 @@ import { connectMcp, getMcpStatus } from './mcp-connect';
 
 const ACTIVITY_TTL_MS = 30_000;
 const STACK_TTL_MS = 30_000;
+const EXTERNAL_CHANGES_MS = 1500;
 /** Largest place an icon is shown at is 160 px; twice that for high-DPI screens. */
 const ICON_SIZE = 320;
 
@@ -113,6 +114,20 @@ export function createApi(ctx: MainContext): Api {
     if (win && !win.isDestroyed()) win.webContents.send(`event:${event}`, payload);
   };
   const changed = () => emit('projects:changed', null);
+
+  // Claude writes notes, links and tools through MCP from its own process: the window follows within a moment.
+  let dataVersion = store.dataVersion();
+  setInterval(() => {
+    try {
+      const v = store.dataVersion();
+      if (v !== dataVersion) {
+        dataVersion = v;
+        changed();
+      }
+    } catch {
+      // the database is closing with the app
+    }
+  }, EXTERNAL_CHANGES_MS).unref();
 
   const activityByProjectId = (): Record<string, ProjectActivity> => {
     const out: Record<string, ProjectActivity> = {};

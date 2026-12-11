@@ -50,7 +50,12 @@ interface Tab {
   key: string;
   body: string;
   visible: boolean;
+  /** Goes up when the text changed outside the editor (Claude edited the note): the editor opens it again. */
+  rev?: number;
 }
+
+/** What the database holds for a note, as far as this screen knows: tells Claude's edits from the user's own. */
+type Synced = Map<string, { body: string; visible: boolean }>;
 
 let drafts = 0;
 const newTab = (): Tab => ({ key: `draft-${++drafts}`, body: '', visible: true });
@@ -59,7 +64,7 @@ const newTab = (): Tab => ({ key: `draft-${++drafts}`, body: '', visible: true }
  * Saves notes one at a time, in order, so a slow save can never overwrite a newer one and a new note
  * is created once. Unsaved text is also written when the screen closes.
  */
-function useNoteSaver(projectId: string, notes: Note[]) {
+function useNoteSaver(projectId: string, notes: Note[], synced: { current: Synced }) {
   const { show } = useToast();
   const showRef = useLatest(show);
   const ids = useRef(new Map(notes.map((n) => [n.id, n.id])));
@@ -93,9 +98,15 @@ function useNoteSaver(projectId: string, notes: Note[]) {
       void enqueue(async () => {
         try {
           const id = ids.current.get(key);
-          if (id) await api.updateNote(id, body);
-          else if (noteToText(body)) {
-            ids.current.set(key, (await api.addNote(projectId, body, !hiddenDrafts.current.has(key))).id);
+          if (id) {
+            await api.updateNote(id, body);
+            const was = synced.current.get(id);
+            synced.current.set(id, { body, visible: was?.visible ?? true });
+          } else if (noteToText(body)) {
+            const visible = !hiddenDrafts.current.has(key);
+            const created = await api.addNote(projectId, body, visible);
+            ids.current.set(key, created.id);
+            synced.current.set(created.id, { body, visible });
           }
         } catch (err) {
           // Keep the text for the next attempt, unless something newer is already waiting.
@@ -104,7 +115,7 @@ function useNoteSaver(projectId: string, notes: Note[]) {
         }
       });
     }
-  }, [enqueue, projectId]);
+  }, [enqueue, projectId, synced]);
 
   useEffect(() => {
     window.addEventListener('beforeunload', flush);
@@ -128,14 +139,17 @@ function useNoteSaver(projectId: string, notes: Note[]) {
       // Goes before any waiting text, so what was just typed is never saved to a visible note.
       const done = enqueue(async () => {
         const id = ids.current.get(key);
-        if (id) await api.setNoteVisible(id, visible);
-        else if (visible) hiddenDrafts.current.delete(key);
+        if (id) {
+          await api.setNoteVisible(id, visible);
+          const was = synced.current.get(id);
+          if (was) synced.current.set(id, { ...was, visible });
+        } else if (visible) hiddenDrafts.current.delete(key);
         else hiddenDrafts.current.add(key);
       });
       flush();
       return done;
     },
-    [enqueue, flush],
+    [enqueue, flush, synced],
   );
 
   const remove = useCallback(
@@ -150,7 +164,17 @@ function useNoteSaver(projectId: string, notes: Note[]) {
     [enqueue],
   );
 
-  return { save, setVisible, remove };
+  /** The tab key of a saved note, if this screen has it. */
+  const keyOf = useCallback((noteId: string): string | undefined => {
+    for (const [key, id] of ids.current) if (id === noteId) return key;
+    return undefined;
+  }, []);
+  const adopt = useCallback((noteId: string) => void ids.current.set(noteId, noteId), []);
+  const isPending = useCallback((key: string) => pending.current.has(key), []);
+  /** Runs after the saves that are already queued, so what they saved is known by then. */
+  const afterSaves = useCallback((fn: () => void) => void queue.current.then(fn), []);
+
+  return { save, setVisible, remove, keyOf, adopt, isPending, afterSaves };
 }
 
 const DOC_KEY = 'file:';
@@ -183,7 +207,48 @@ export function Notes({
     notes.length ? notes.map((n) => ({ key: n.id, body: n.body, visible: n.visible !== false })) : [newTab()],
   );
   const [activeKey, setActiveKey] = useState(tabs[0].key);
-  const { save, setVisible, remove } = useNoteSaver(projectId, notes);
+  const synced = useRef<Synced>(new Map(notes.map((n) => [n.id, { body: n.body, visible: n.visible !== false }])));
+  const { save, setVisible, remove, keyOf, adopt, isPending, afterSaves } = useNoteSaver(projectId, notes, synced);
+  const tabsRef = useLatest(tabs);
+
+  // Claude can add and edit notes through MCP while the screen is open. A new note joins the list; an edited one
+  // takes the new text only while the user has nothing unsaved in it, otherwise the user's text wins.
+  useEffect(() => {
+    afterSaves(() => {
+      const added: Tab[] = [];
+      const changed = new Map<string, Partial<Tab>>();
+      for (const n of notes) {
+        const visible = n.visible !== false;
+        const was = synced.current.get(n.id);
+        const key = keyOf(n.id);
+        if (!key) {
+          // The user's own draft that is being created right now: the saver links it when the save returns.
+          if (tabsRef.current.some((t) => t.key.startsWith('draft-') && t.body === n.body)) continue;
+          adopt(n.id);
+          synced.current.set(n.id, { body: n.body, visible });
+          added.push({ key: n.id, body: n.body, visible });
+          continue;
+        }
+        if (!was || (was.body === n.body && was.visible === visible)) continue;
+        synced.current.set(n.id, { body: n.body, visible });
+        const tab = tabsRef.current.find((t) => t.key === key);
+        if (!tab) continue;
+        const change: Partial<Tab> = {};
+        if (was.visible !== visible) change.visible = visible;
+        if (was.body !== n.body && tab.body === was.body && !isPending(key)) {
+          change.body = n.body;
+          change.rev = (tab.rev ?? 0) + 1;
+        }
+        if (Object.keys(change).length) changed.set(key, change);
+      }
+      if (!added.length && !changed.size) return;
+      setTabs((list) => {
+        // An empty draft that was never typed in gives its place to the first note that arrives.
+        const kept = added.length ? list.filter((t) => !t.key.startsWith('draft-') || noteToText(t.body)) : list;
+        return [...kept.map((t) => (changed.has(t.key) ? { ...t, ...changed.get(t.key) } : t)), ...added];
+      });
+    });
+  }, [notes, keyOf, adopt, isPending, afterSaves, tabsRef]);
   const [listHidden, setListHidden] = useListHidden();
   const hideButton = useRef<HTMLButtonElement>(null);
   const showButton = useRef<HTMLButtonElement>(null);
@@ -332,7 +397,7 @@ export function Notes({
         ) : (
           <>
             <NoteEditor
-              key={active.key}
+              key={`${active.key}:${active.rev ?? 0}`}
               body={active.body}
               onChange={(body) => {
                 patch(active.key, { body });

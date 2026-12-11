@@ -114,7 +114,8 @@ export function McpConnect() {
         </div>
       )}
       <p className="mcp__note">
-        Claude can read your project cards, except the notes you hide from it, and cannot change anything.
+        Claude can read your project cards, except the notes and projects you hide from it. When you ask, it can add
+        notes, links and tools, edit notes and rename a project. It never stores keys or touches project folders.
       </p>
     </div>
   );

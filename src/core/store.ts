@@ -182,6 +182,11 @@ export class Store {
     this.db.close();
   }
 
+  /** Changes when another connection (Claude's MCP server) commits a write; this connection's writes leave it alone. */
+  dataVersion(): number {
+    return Number((this.db.prepare('PRAGMA data_version').get() as { data_version: number }).data_version);
+  }
+
   // ---------- projects ----------
 
   listProjects(): ProjectRecord[] {

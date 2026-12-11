@@ -1,10 +1,10 @@
 # Projectory
 
 Desktop app (Electron + React + TypeScript) that shows all of the user's projects in one window and exposes them
-to Claude through a local read-only MCP server. UI is in English.
+to Claude through a local MCP server. UI is in English.
 
 **Scope rule:** the product = project list, project card (links, local tools, external services, notes, commits) and
-read-only MCP. Do not add features outside this list (tasks, deploys, time tracking, cloud, MCP write, design tokens
+MCP (read, plus writing notes, links, tools, a project's name and visibility). Do not add features outside this list (tasks, deploys, time tracking, cloud, design tokens
 editor, people, domains…) unless the user explicitly asks — every new feature must answer a real pain after two weeks
 of use. The Figma activity feed also shows tasks and deploys: left out on purpose, they need third-party APIs and tokens.
 The cloud and other people in a project (members, invites, sync, sharing) are in the Figma design but were dropped:
@@ -58,7 +58,7 @@ src/core/     pure Node, no Electron. The single data layer used by BOTH main an
   activity.ts   last activity (git + mtimes)
 src/main/     Electron main: window, IPC (api.ts implements Api), editor launch, MCP connect, crash logs
 src/preload/  exposes window.bridge = { api, on, platform } — methods listed in API_METHODS
-src/mcp/      MCP server (3 tools). Bundled standalone to out/mcp/server.cjs by vite.mcp.config.mts
+src/mcp/      MCP server (3 read tools, 5 write tools). Bundled standalone to out/mcp/server.cjs by vite.mcp.config.mts
 src/renderer/ React UI. styles/tokens.css = design tokens; ui/ = components (icons.tsx = every UI icon, from
               Hugeicons; graphics.tsx = folder, mascot;
               brands.tsx = Simple Icons registry; stack.tsx = tags; project.tsx = icons and logos; notes.tsx = TipTap
@@ -82,8 +82,14 @@ Rules:
   written: "Open in editor" opens the file with the project (`openAgentDoc` accepts only `AGENT_DOC_FILES`).
 - **Retired data:** `projects.next_step` and the `decisions` table are no longer shown anywhere (UI or MCP), but their
   data stays in the database. Do not drop them.
-- **MCP is read-only.** It opens SQLite with `readOnly: true`, per call. Three tools only: `list_projects`,
-  `get_project`, `search`. Tool descriptions are UX — change them with care and keep `test/mcp.test.ts` green.
+- **MCP reads, and writes only what the user asks.** Read tools (`list_projects`, `get_project`, `search`) open SQLite
+  with `readOnly: true`, per call. Write tools (`add_note`, `update_note`, `add_link`, `add_tool`, `update_project`)
+  open it read-write for that one call, find projects and notes through Claude's `ProjectReader` (so nothing hidden can
+  be changed), go through `Store`, and refuse text that `detectSecret` flags. They can't delete anything, and "visible"
+  only goes to false: what Claude hides, only the user shows again. Notes arrive as Markdown (`markdownToNote` in
+  `shared/notes.ts`, checked against the editor's schema in `test/markdown-notes.test.ts`). The window notices these
+  writes by polling `PRAGMA data_version` (`main/api.ts`); an open note takes Claude's text only if the user has nothing
+  unsaved in it. Tool descriptions are UX — change them with care and keep `test/mcp.test.ts` green.
 - **No secrets.** Never add fields for keys/tokens/passwords. `shared/secrets.ts` warns when something key-like is typed.
 - **The app never modifies project folders.** Only reads them. Writes go to its own DB and (on explicit click) to
   Claude's MCP config.
