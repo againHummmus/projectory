@@ -37,14 +37,14 @@ export const SLIDES: Slide[] = [
   {
     name: 'one-card', bg: 'amber', layout: 'left',
     title: 'Everything about a project on one card',
-    sub: 'Production and staging links, the Supabase project, the Figma file, your notes. Claude reads the same card.',
-    points: ['Links', 'Local tools', 'Services + MCP ids', 'Notes'],
+    sub: 'Production and staging links, the Supabase project, the Figma file, notes and git. Claude reads the same card.',
+    points: ['Links', 'Notes', 'Git', 'Services + MCP ids'],
     window: { shot: 'card', theme: 'light', w: 1440, h: 1000 },
   },
   {
     name: 'claude', bg: 'ink', layout: 'claude',
     title: 'Claude already', accent: 'knows your projects',
-    sub: 'Projectory includes a local MCP server. Claude looks up the folder, ids and notes by itself, and it can only read.',
+    sub: 'Projectory includes a local MCP server. Claude looks up the folder, ids and notes by itself, and saves a note or a link when you ask.',
   },
   {
     name: 'finds-projects', bg: 'pink', layout: 'top',
@@ -135,6 +135,7 @@ function claude(s: Slide, a: Assets): string {
         <div><code>list_projects</code><span>every project: status, stack, folder, last activity</span></div>
         <div><code>get_project</code><span>the full card: links, services with MCP ids, notes, live git</span></div>
         <div><code>search</code><span>across projects, services, notes and READMEs</span></div>
+        <div><code>add_note · add_link · add_tool</code><span>only when you ask, and it never deletes anything</span></div>
       </div>
     </div>
     <div class="claude-stage">

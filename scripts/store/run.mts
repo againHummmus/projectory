@@ -42,17 +42,8 @@ const CAPTURES: Capture[] = [
     height: 900,
     steps: async (p) => {
       await openGlisk(p);
-      await p.locator('.uncommitted').scrollIntoViewIfNeeded();
-      await p.evaluate(() => {
-        const el = document.querySelector('.uncommitted')!;
-        const scroller = [...document.querySelectorAll('*')].find(
-          (e) => e.scrollHeight > e.clientHeight + 20 && getComputedStyle(e).overflowY !== 'visible',
-        );
-        const top = el.getBoundingClientRect().top;
-        (scroller ?? document.scrollingElement)!.scrollBy(0, top - 330);
-      });
-      await p.waitForTimeout(200);
-      await p.locator('.uncommitted').click();
+      await p.getByRole('tab', { name: /^Git/ }).click();
+      await p.locator('.git-panel').waitFor();
     },
   },
   {

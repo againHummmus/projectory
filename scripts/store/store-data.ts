@@ -172,13 +172,17 @@ const CARD = detail(glisk, {
     note('n1', doc('Release checklist', 'Bump the build number in app.json', 'eas build --platform all', 'eas submit for iOS, then Android'), true, 0),
     note('n2', doc('Pricing ideas', 'Free: 3 habits', 'Plus: widgets and themes'), false, 1),
   ],
+  agentDocs: [
+    { file: 'CLAUDE.md', text: '# Glisk\n\nHabit tracker with a home-screen widget. Expo + Supabase.\n\n## Commands\n\n```\nnpm run ios      # dev build on the simulator\nnpm test\n```\n\n## Rules\n\n- Habits live in one store (`src/store.ts`).\n- Never call Supabase from components: use `src/api/`.\n' },
+    { file: 'AGENTS.md', text: 'Same rules as CLAUDE.md. Run `npm test` before every commit.\n' },
+  ],
   git: {
     branch: 'feat/widget',
     changedFiles: 4,
     changes: [
-      { path: 'app/widget/StreakRing.tsx', kind: 'modified' },
-      { path: 'app/widget/index.ts', kind: 'added' },
-      { path: 'lib/streaks.ts', kind: 'modified' },
+      { path: 'app/widget/StreakRing.tsx', kind: 'modified', added: 42, removed: 8 },
+      { path: 'app/widget/index.ts', kind: 'added', added: 88 },
+      { path: 'lib/streaks.ts', kind: 'modified', added: 12, removed: 5 },
       { path: 'docs/widget.md', kind: 'untracked' },
     ],
     ahead: 2,
