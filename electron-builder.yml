@@ -1,11 +1,14 @@
+# Not renamed together with the app on purpose: with a new id the installer would put Projectory next to the old
+# "Project Organizer" instead of replacing it.
 appId: dev.projectorganizer.app
-productName: Project Organizer
+productName: Projectory
 directories:
   output: release
   buildResources: build
 files:
   - out/**/*
   - package.json
+  - resources/** # the window icon (src/main/index.ts)
 # The MCP server runs outside the app window (Claude launches it), keep it as a plain file.
 asarUnpack:
   - out/mcp/**
@@ -16,6 +19,18 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+# Microsoft Store package (npm run dist:store). The Store signs it. Identity values come from Partner Center.
+appx:
+  identityName: Hummmus.Projectory
+  publisher: CN=7272A58A-1A7E-4A2B-9F35-D58B1E7C8509
+  publisherDisplayName: Hummmus
+  applicationId: Projectory
+  displayName: Projectory
+  backgroundColor: transparent
+  minVersion: 10.0.17763.0
+  maxVersionTested: 10.0.26100.0
+  customExtensionsPath: build/appx-extensions.xml
+  artifactName: ${productName}-${version}.${ext}
 mac:
   target: [dmg]
   category: public.app-category.developer-tools

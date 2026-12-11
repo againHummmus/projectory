@@ -1,18 +1,22 @@
-/* Design tokens. Components use only these variables, never raw values.
-   Theme follows the OS (main sets nativeTheme.themeSource from settings, so the media query reflects the choice). */
+/* Design tokens, taken from the Figma variables (Scale, theme-light, theme-dark). Components use only these
+   variables, never raw values. Theme follows the OS (main sets nativeTheme.themeSource from settings, so the
+   media query reflects the choice). */
 
 :root {
-  /* Type */
-  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  --font-display: 'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+  /* Type. Both families are bundled with the app. */
+  --font-sans: 'Inter Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: 'Archivo Variable', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Code', 'SF Mono', ui-monospace, Consolas, monospace;
 
   --text-xs: 11px;
-  --text-sm: 12.5px;
-  --text-md: 13.5px;
-  --text-lg: 15px;
-  --text-xl: 19px;
-  --text-2xl: 26px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --text-xl: 17px;
+  --text-2xl: 24px;
+  --text-3xl: 28px;
+  --text-4xl: 30px;
+  --text-5xl: 36px;
   --leading: 1.45;
 
   /* Space (4px grid) */
@@ -25,6 +29,7 @@
   --s-8: 32px;
   --s-10: 40px;
   --s-12: 48px;
+  --s-16: 64px;
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -33,90 +38,174 @@
   --radius-pill: 999px;
 
   --titlebar-h: 48px;
-  --content-w: 880px;
+  --page-w: 1240px;
+  --column-w: 760px;
+  --gutter: 48px;
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --dur-fast: 110ms;
+  --dur-fast: 100ms;
   --dur: 180ms;
   --dur-slow: 320ms;
+  /* Hover, focus and selection. To add a movement: "transition: var(--dissolve), transform …" */
+  --dissolve:
+    color var(--dur-fast) ease-out, background-color var(--dur-fast) ease-out, border-color var(--dur-fast) ease-out,
+    box-shadow var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out, stroke var(--dur-fast) ease-out;
 
   /* Color: light */
-  --bg: #f6f6f3;
+  --bg: #f9f9f9;
+  --canvas: #fbfbfb;
+  --canvas-dot: #ecebec; /* 2/3 of the Figma contrast (#e4e3e4) */
   --surface: #ffffff;
-  --surface-2: #efefeb;
-  --surface-hover: #f0f0ec;
-  --surface-active: #e8e8e3;
-  --border: #e3e3dd;
-  --border-strong: #cfcfc7;
-  --text: #1c1c1a;
-  --text-2: #5d5d57;
-  --text-3: #8e8e86;
+  --surface-2: #f5f5f5;
+  --surface-active: #f0eff0;
+  --hover-fill: var(--surface-active); /* ghost controls on hover; see "Hover system" in CLAUDE.md */
+  --border: #eaeaea;
+  --border-strong: #dad9da;
+  --border-input: #919191;
+  --text: #403b40;
+  --text-2: #585458;
+  --text-3: #736f73;
   --text-on-accent: #ffffff;
 
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: #eeedfd;
-  --accent-text: #4338ca;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent);
+  --accent: #0090f2;
+  --accent-hover: #0083dd;
+  --accent-soft: #e6f5ff;
+  --accent-border: rgb(96 183 255 / 35%);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent);
 
-  --danger: #d03b3b;
-  --danger-soft: #fdeeee;
-  --warning: #b86e00;
-  --warning-soft: #fdf3e2;
-  --success: #1f8a4c;
-
-  /* Status */
-  --st-active: #1f9d55;
-  --st-idea: #8b5cf6;
-  --st-paused: #d48806;
-  --st-shipped: #2f7bf5;
-  --st-abandoned: #a3a39b;
+  /* Tones: used by statuses, tags, tiles and environments through the .tone--* classes. */
+  --green: #4ea600; /* as bright as white letters on it allow (3:1) */
+  --green-tint: #4ea600;
+  --green-surface: #e3fbbd;
+  --green-text: #3a7a00; /* darker than --green: 4.7:1 on its surface */
+  --pink: #d54b87;
+  --pink-tint: #d54b87;
+  --pink-surface: #f9d3e3;
+  --pink-text: #b22965;
+  --orange: #faab00;
+  --orange-tint: #faab00;
+  --orange-surface: #ffe7a8;
+  --orange-text: #dd8800;
+  --blue: #0090f2;
+  --blue-tint: #0071be;
+  --blue-surface: #c6e7ff;
+  --blue-text: #0068ae;
+  --gray: #8f8b8f;
+  --gray-tint: #8f8b8f;
+  --gray-surface: #e6e4e6;
+  --gray-text: #696569;
+  --red: #e84023;
+  --red-tint: #e84023;
+  --red-surface: #ffe7e1;
+  --red-text: #de2c0e;
+  --red-hover: #cc381f;
+  --tone-soft: 9%;
+  --tone-border: 27%;
+  /* How much of the tone's surface color shows in chips on project cards. */
+  --chip-fill: 0%;
 
   --shadow-sm: 0 1px 2px rgba(20, 20, 15, 0.06);
-  --shadow-md: 0 4px 16px rgba(20, 20, 15, 0.08), 0 1px 3px rgba(20, 20, 15, 0.06);
-  --shadow-lg: 0 24px 64px rgba(20, 20, 15, 0.18), 0 4px 12px rgba(20, 20, 15, 0.08);
-  --overlay: rgba(28, 28, 26, 0.28);
+  --shadow-md: 0 8px 24px -4px rgba(38, 31, 38, 0.12), 0 1px 3px rgba(38, 31, 38, 0.06);
+  --shadow-lg: 0 16px 40px rgba(27, 25, 27, 0.16), 0 2px 6px rgba(27, 25, 27, 0.06);
+  --shadow-folder: drop-shadow(1px 2px 2px rgba(105, 62, 0, 0.15));
+  --shadow-icon: 0 0.5px 1px rgba(0, 0, 0, 0.3);
+  --overlay: rgba(0, 0, 0, 0.1);
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #141413;
-    --surface: #1c1c1a;
-    --surface-2: #232321;
-    --surface-hover: #242422;
-    --surface-active: #2c2c29;
-    --border: #2d2d2a;
-    --border-strong: #3c3c38;
-    --text: #ededea;
-    --text-2: #a3a39b;
-    --text-3: #75756e;
+    --bg: #1b191b;
+    --canvas: #100f10;
+    --canvas-dot: #282528; /* 2/3 of the Figma contrast (#343034) */
+    --surface: #242124;
+    --surface-2: #161416;
+    --surface-active: #343034;
+    --border: #343034;
+    --border-strong: #4a454a;
+    --border-input: #726a72;
+    --text: #f2f0f2;
+    --text-2: #c9c5c9;
+    --text-3: #8b878b;
+    --text-on-accent: #1b191b;
 
-    --accent: #7c74ff;
-    --accent-hover: #8f88ff;
-    --accent-soft: #24223f;
-    --accent-text: #a59fff;
+    --accent: #60b7ff;
+    --accent-hover: #7dc4ff;
+    --accent-soft: #12304a;
+    --accent-border: #1d4d75;
 
-    --danger: #ef6464;
-    --danger-soft: #3a1f1f;
-    --warning: #e8a33c;
-    --warning-soft: #33280f;
-    --success: #43c27a;
-
-    --st-active: #3ccf7a;
-    --st-idea: #a78bfa;
-    --st-paused: #f0b03a;
-    --st-shipped: #5b9bff;
-    --st-abandoned: #66665f;
+    --green: #8fdc22;
+    --green-tint: #8fdc22;
+    --green-surface: #2a4512;
+    --green-text: #8fdc22;
+    --pink: #e0649a;
+    --pink-tint: #e0649a;
+    --pink-surface: #3f2130;
+    --pink-text: #e1689d;
+    --orange: #ffb526;
+    --orange-tint: #ffb526;
+    --orange-surface: #3d2f12;
+    --orange-text: #ffb526;
+    --blue: #60b7ff;
+    --blue-tint: #60b7ff;
+    --blue-surface: #12304a;
+    --blue-text: #3da7ff;
+    --gray: #9a969a;
+    --gray-tint: #9a969a;
+    --gray-surface: #2f2c2f;
+    --gray-text: #9a969a;
+    --red: #ff6b70;
+    --red-tint: #ff6b70;
+    --red-surface: #3f1d20;
+    --red-text: #ff8a8f;
+    --red-hover: #ff8589;
+    --tone-soft: 25%;
+    --tone-border: 35%;
+    --chip-fill: 100%;
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
-    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
-    --overlay: rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
 
     color-scheme: dark;
   }
+}
+
+.tone--green {
+  --tone: var(--green);
+  --tone-tint: var(--green-tint);
+  --tone-surface: var(--green-surface);
+  --tone-text: var(--green-text);
+}
+.tone--pink {
+  --tone: var(--pink);
+  --tone-tint: var(--pink-tint);
+  --tone-surface: var(--pink-surface);
+  --tone-text: var(--pink-text);
+}
+.tone--orange {
+  --tone: var(--orange);
+  --tone-tint: var(--orange-tint);
+  --tone-surface: var(--orange-surface);
+  --tone-text: var(--orange-text);
+}
+.tone--blue {
+  --tone: var(--blue);
+  --tone-tint: var(--blue-tint);
+  --tone-surface: var(--blue-surface);
+  --tone-text: var(--blue-text);
+}
+.tone--gray {
+  --tone: var(--gray);
+  --tone-tint: var(--gray-tint);
+  --tone-surface: var(--gray-surface);
+  --tone-text: var(--gray-text);
+}
+.tone--red {
+  --tone: var(--red);
+  --tone-tint: var(--red-tint);
+  --tone-surface: var(--red-surface);
+  --tone-text: var(--red-text);
 }

@@ -1,11 +1,11 @@
-import { ArrowLeft, Folder, FolderOpen, FolderPlus, RefreshCw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { EDITOR_LABELS, type AppInfo, type EditorId, type Root, type Settings as SettingsT, type ThemeSetting } from '../../../shared/types';
+import { Folder, FolderOpen, FolderPlus, Monitor, Moon, RefreshCw, Sun, X } from '../ui/icons';
+import { useEffect, useState, type ReactNode } from 'react';
+import { type AppInfo, type Root, type Settings as SettingsT, type ThemeSetting } from '../../../shared/types';
 import { api, errorMessage } from '../lib/bridge';
 import { plural } from '../lib/format';
 import { useShortcuts } from '../lib/hooks';
 import { useToast } from '../ui/overlay';
-import { Button, CopyButton, IconButton, Kbd, Segmented, Switch } from '../ui/primitives';
+import { BackLink, Button, CopyButton, IconButton, Segmented, Switch } from '../ui/primitives';
 import { McpConnect } from './McpConnect';
 
 export function Settings({
@@ -20,7 +20,6 @@ export function Settings({
   const [roots, setRoots] = useState<Root[]>([]);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [command, setCommand] = useState(settings.customEditorCommand);
   const { show } = useToast();
 
   useEffect(() => {
@@ -50,129 +49,136 @@ export function Settings({
   };
 
   return (
-    <div className="page page--card">
-      <div className="card-top">
-        <button className="back" onClick={onBack}>
-          <ArrowLeft size={15} /> Projects <Kbd subtle>Esc</Kbd>
-        </button>
-      </div>
+    <div className="page page--column">
+      <BackLink onClick={onBack} />
       <h1 className="page-title">Settings</h1>
 
-      <section className="settings-group">
-        <div className="settings-group__head">
-          <h2>Project folders</h2>
-          <p>The app looks for projects in these folders on every launch. Projects you deleted by hand don’t come back.</p>
-        </div>
-        <div className="folder-list">
-          {roots.map((r) => (
-            <div key={r.id} className="folder-item">
-              <Folder size={16} />
-              <span className="folder-item__path">{r.path}</span>
-              <IconButton label="Remove folder" size="sm" onClick={async () => setRoots(await api.removeRoot(r.id))}>
-                <X size={14} />
-              </IconButton>
-            </div>
-          ))}
-          {!roots.length && <div className="folder-item folder-item--empty">No folders selected</div>}
-        </div>
-        <div className="settings-row__actions">
-          <Button icon={<FolderPlus size={15} />} onClick={() => void addRoots()}>
+      <Group
+        title="Project folders"
+        text="The app scans these folders for projects at every launch. Manually removed projects will not reappear."
+      >
+        {roots.map((r) => (
+          <div key={r.id} className="inset-row">
+            <Folder size={14} />
+            <span className="inset-row__main inset-row__path">{r.path}</span>
+            <IconButton
+              label={`Remove folder ${r.path}`}
+              size="sm"
+              onClick={async () => setRoots(await api.removeRoot(r.id))}
+            >
+              <X size={14} />
+            </IconButton>
+          </div>
+        ))}
+        {!roots.length && <div className="inset-row inset-row--empty">No folders selected</div>}
+        <div className="settings-actions">
+          <Button icon={<FolderPlus size={14} />} onClick={() => void addRoots()}>
             Add folder
           </Button>
-          <Button variant="ghost" icon={<RefreshCw size={14} />} loading={scanning} disabled={!roots.length} onClick={() => void rescan()}>
+          <Button
+            icon={<RefreshCw size={14} />}
+            loading={scanning}
+            disabled={!roots.length}
+            onClick={() => void rescan()}
+          >
             Rescan
           </Button>
         </div>
-      </section>
+      </Group>
 
-      <section className="settings-group">
-        <div className="settings-group__head">
-          <h2>Code editor</h2>
-          <p>Where the button and Ctrl+O open a project.</p>
-        </div>
-        <Segmented<EditorId>
-          label="Editor"
-          value={settings.editor}
-          options={(Object.keys(EDITOR_LABELS) as EditorId[]).map((id) => ({ value: id, label: EDITOR_LABELS[id] }))}
-          onChange={(editor) => onChange({ editor })}
-        />
-        {settings.editor === 'custom' && (
-          <label className="field field--inline">
-            <span className="field__label">Command; {'{path}'} is replaced with the project folder</span>
-            <input
-              className="input mono"
-              value={command}
-              placeholder='zed {path}'
-              onChange={(e) => setCommand(e.target.value)}
-              onBlur={() => command !== settings.customEditorCommand && onChange({ customEditorCommand: command })}
-            />
-          </label>
-        )}
-      </section>
+      <Group
+        title="Claude"
+        text="Local MCP server. Claude reads the project list, cards and search, and when you ask, adds notes, links and tools."
+      >
+        <McpConnect />
+      </Group>
 
-      <section className="settings-group">
-        <div className="settings-group__head">
-          <h2>Claude</h2>
-          <p>Local read-only MCP server. Three tools: project list, project card, search.</p>
-        </div>
-        <McpConnect compact />
-      </section>
-
-      <section className="settings-group">
-        <div className="settings-group__head">
-          <h2>Theme</h2>
-        </div>
+      <Group title="Theme">
         <Segmented<ThemeSetting>
           label="Theme"
           value={settings.theme}
           options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
+            { value: 'system', label: 'System', icon: <Monitor size={14} /> },
+            { value: 'light', label: 'Light', icon: <Sun size={14} /> },
+            { value: 'dark', label: 'Dark', icon: <Moon size={14} /> },
           ]}
           onChange={(theme) => onChange({ theme })}
         />
-      </section>
+      </Group>
 
-      <section className="settings-group">
-        <div className="settings-group__head settings-group__head--row">
-          <div>
-            <h2>Link previews</h2>
-            <p>
-              Site title, icon and image for services and the prod link. The app requests only the linked page itself, with no
-              third-party services. Your data is not sent anywhere.
-            </p>
-          </div>
-          <Switch checked={settings.linkPreviews} onChange={(v) => onChange({ linkPreviews: v })} label="Link previews" />
-        </div>
-      </section>
+      <Group title="Link previews">
+        <SwitchRow
+          label="Link previews"
+          checked={settings.linkPreviews}
+          onChange={(v) => onChange({ linkPreviews: v })}
+        >
+          Site title and icon for services. The app requests only the linked page itself, with no third-party services.
+          Your data is not sent anywhere.
+        </SwitchRow>
+      </Group>
 
-      <section className="settings-group">
-        <div className="settings-group__head settings-group__head--row">
-          <div>
-            <h2>Crash reports</h2>
-            <p>If the app crashes, it offers to send a report on the next launch. No personal data, and you send it yourself.</p>
-          </div>
-          <Switch checked={!!settings.crashReports} onChange={(v) => onChange({ crashReports: v })} label="Crash reports" />
-        </div>
-      </section>
+      <Group title="Crash reports">
+        <SwitchRow
+          label="Crash reports"
+          checked={!!settings.crashReports}
+          onChange={(v) => onChange({ crashReports: v })}
+        >
+          If the app crashes, you will be offered the option to send a report at the next launch. No personal data; you
+          choose whether to send it.
+        </SwitchRow>
+      </Group>
 
       {info && (
-        <section className="settings-group settings-group--about">
+        <Group title="About">
           <div className="about-row">
             <span>Version</span>
             <span className="mono">{info.version}</span>
           </div>
           <div className="about-row">
             <span>Database</span>
-            <span className="mono about-row__path">{info.dbPath}</span>
-            <CopyButton value={info.dbPath} label="Copy path" />
-            <IconButton label="Open data folder" size="sm" onClick={() => void api.openDataFolder()}>
-              <FolderOpen size={14} />
-            </IconButton>
+            <span className="about-row__value">
+              <span className="mono about-row__path" title={info.dbPath}>
+                {info.dbPath}
+              </span>
+              <CopyButton value={info.dbPath} label="Copy path" />
+              <IconButton label="Open data folder" size="sm" onClick={() => void api.openDataFolder()}>
+                <FolderOpen size={14} />
+              </IconButton>
+            </span>
           </div>
-        </section>
+        </Group>
       )}
+    </div>
+  );
+}
+
+function Group({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
+  return (
+    <section className="settings-group">
+      <div>
+        <h2 className="section__title">{title}</h2>
+        {text && <p className="settings-group__text">{text}</p>}
+      </div>
+      <div className="settings-card">{children}</div>
+    </section>
+  );
+}
+
+function SwitchRow({
+  label,
+  checked,
+  onChange,
+  children,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="switch-row">
+      <p>{children}</p>
+      <Switch checked={checked} onChange={onChange} label={label} />
     </div>
   );
 }

@@ -1,14 +1,22 @@
-import { CheckCircle2, Circle, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Monitor, Terminal, type IconComponent } from '../ui/icons';
 import { useCallback, useEffect, useState } from 'react';
 import type { McpConnectionState, McpStatus, McpTarget } from '../../../shared/types';
 import { api } from '../lib/bridge';
 import { useToast } from '../ui/overlay';
-import { Button, CopyButton, Spinner } from '../ui/primitives';
+import { Button, CopyButton, Dot, Spinner } from '../ui/primitives';
+import type { Tone } from '../../../shared/technologies';
 
-const TARGETS: { id: McpTarget; title: string; text: string }[] = [
-  { id: 'code', title: 'Claude Code', text: 'In every session, in any repository' },
-  { id: 'desktop', title: 'Claude Desktop', text: 'In the Claude desktop app' },
+const TARGETS: { id: McpTarget; title: string; text: string; Icon: IconComponent }[] = [
+  { id: 'code', title: 'Claude Code', text: 'In every session, in any repository', Icon: Terminal },
+  { id: 'desktop', title: 'Claude Desktop', text: 'In the Claude desktop app', Icon: Monitor },
 ];
+
+const STATE_TONE: Record<McpConnectionState, Tone> = {
+  connected: 'green',
+  outdated: 'orange',
+  'not-connected': 'gray',
+  'not-installed': 'gray',
+};
 
 const STATE_LABEL: Record<McpConnectionState, string> = {
   connected: 'Connected',
@@ -17,7 +25,7 @@ const STATE_LABEL: Record<McpConnectionState, string> = {
   'not-installed': 'Not installed',
 };
 
-export function McpConnect({ compact }: { compact?: boolean }) {
+export function McpConnect() {
   const [status, setStatus] = useState<McpStatus | null>(null);
   const [busy, setBusy] = useState<McpTarget | null>(null);
   const [showManual, setShowManual] = useState(false);
@@ -25,8 +33,12 @@ export function McpConnect({ compact }: { compact?: boolean }) {
 
   const refresh = useCallback(async () => setStatus(await api.getMcpStatus()), []);
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let alive = true;
+    void api.getMcpStatus().then((s) => alive && setStatus(s));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   if (!status) return <Spinner />;
 
@@ -43,53 +55,45 @@ export function McpConnect({ compact }: { compact?: boolean }) {
   };
 
   return (
-    <div className={`mcp ${compact ? 'mcp--compact' : ''}`}>
-      {TARGETS.map((t) => {
-        const state = status[t.id];
+    <div className="mcp">
+      {TARGETS.map(({ id, title, text, Icon }) => {
+        const state = status[id];
+        const missing = state === 'not-installed' && id === 'desktop';
         return (
-          <div key={t.id} className={`mcp-target mcp-target--${state}`}>
-            <span className="mcp-target__icon">
-              {state === 'connected' ? (
-                <CheckCircle2 size={18} />
-              ) : state === 'outdated' ? (
-                <TriangleAlert size={18} />
-              ) : (
-                <Circle size={18} />
-              )}
-            </span>
-            <div className="mcp-target__text">
-              <div className="mcp-target__title">{t.title}</div>
-              <div className="mcp-target__sub">
+          <div key={id} className="inset-row inset-row--tall">
+            <Icon size={14} />
+            <div className="inset-row__main">
+              <div className="inset-row__title">{title}</div>
+              <div className="inset-row__sub">
                 {state === 'outdated'
-                  ? 'The app has moved, the path in the config is out of date'
+                  ? 'The app was moved or renamed, its entry in the config is out of date'
                   : state === 'connected'
-                    ? 'Claude sees your projects'
-                    : state === 'not-installed' && t.id === 'desktop'
-                      ? 'The Claude Desktop app was not found on this computer'
-                      : t.text}
+                    ? 'Claude can see your projects'
+                    : missing
+                      ? 'Claude Desktop was not found on this computer'
+                      : text}
               </div>
             </div>
-            <span className={`mcp-target__state mcp-target__state--${state}`}>{STATE_LABEL[state]}</span>
-            {state === 'not-installed' && t.id === 'desktop' ? null : state === 'connected' ? (
-              <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} loading={busy === t.id} onClick={() => void connect(t.id)}>
-                Reconnect
-              </Button>
-            ) : (
+            <span className={`state-badge tone--${STATE_TONE[state]}`}>
+              <Dot tone={STATE_TONE[state]} />
+              {STATE_LABEL[state]}
+            </span>
+            {!missing && (
               <Button
-                size="sm"
-                variant="primary"
-                loading={busy === t.id}
-                onClick={() => void connect(t.id)}
+                variant={state === 'connected' ? 'secondary' : 'primary'}
+                loading={busy === id}
+                onClick={() => void connect(id)}
               >
-                {state === 'outdated' ? 'Update' : 'Connect'}
+                {state === 'connected' ? 'Reconnect' : state === 'outdated' ? 'Update' : 'Connect'}
               </Button>
             )}
           </div>
         );
       })}
 
-      <button className="mcp__manual-toggle" onClick={() => setShowManual((s) => !s)}>
-        {showManual ? 'Hide manual setup' : 'Another client or manual setup'}
+      <button className="mcp__manual-toggle" aria-expanded={showManual} onClick={() => setShowManual((s) => !s)}>
+        {showManual ? 'Hide manual setup' : 'Other client or manual setup'}
+        <ChevronDown size={14} />
       </button>
       {showManual && (
         <div className="mcp__manual">
@@ -110,8 +114,8 @@ export function McpConnect({ compact }: { compact?: boolean }) {
         </div>
       )}
       <p className="mcp__note">
-        Read-only. Claude sees your project cards and cannot change anything in them. The app holds no secrets, and your data
-        never leaves your computer.
+        Claude can read your project cards, except the notes and projects you hide from it. When you ask, it can add
+        notes, links and tools, edit notes and rename a project. It never stores keys or touches project folders.
       </p>
     </div>
   );

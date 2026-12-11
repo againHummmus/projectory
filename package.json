@@ -1,6 +1,6 @@
 {
-  "name": "project-organizer",
-  "version": "0.1.0",
+  "name": "projectory",
+  "version": "1.1.0",
   "description": "All your projects in one window, and Claude knows about them everything you do.",
   "main": "out/main/index.js",
   "scripts": {
@@ -8,18 +8,36 @@
     "build": "electron-vite build && npm run build:mcp",
     "build:mcp": "vite build -c vite.mcp.config.mts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint --deny-warnings",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "test": "vitest run",
     "test:watch": "vitest",
     "dist": "npm run build && electron-builder --win",
-    "dist:mac": "npm run build && electron-builder --mac"
+    "dist:store": "npm run build && electron-builder --win appx --publish never",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "gallery": "node scripts/gallery/run.mts",
+    "store-shots": "node scripts/store/run.mts"
   },
   "author": "",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/againHummmus/projectory.git"
+  },
+  "bugs": "https://github.com/againHummmus/projectory/issues",
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/extensions": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -27,10 +45,21 @@
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
-    "lucide-react": "^1.76.0",
+    "oxlint": "1.94.0",
+    "playwright": "^1.65.2",
+    "prettier": "3.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "simple-icons": "^16.39.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "zod": "^4.6.7"
   },
-  "productName": "Project Organizer"
+  "productName": "Projectory",
+  "dependencies": {
+    "@hugeicons/core-free-icons": "^4.5.0",
+    "@hugeicons/react": "^1.1.11",
+    "@tiptap/markdown": "^3.35.1"
+  }
 }

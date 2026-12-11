@@ -3,13 +3,17 @@ import type {
   ActionResult,
   AppInfo,
   CrashReport,
-  Decision,
-  DecisionInput,
+  GitCommit,
   LinkPreview,
   McpStatus,
   McpTarget,
+  Note,
+  OpenAppId,
+  OpenTarget,
   ProjectActivity,
   ProjectDetail,
+  ProjectLink,
+  ProjectLinkInput,
   ProjectPatch,
   ProjectRecord,
   ProjectSummary,
@@ -19,6 +23,8 @@ import type {
   Service,
   ServiceInput,
   Settings,
+  DetectedTool,
+  ToolInput,
 } from './types';
 
 export interface Api {
@@ -50,19 +56,55 @@ export interface Api {
   /** Opens a folder picker and attaches the folder to the project. */
   relinkProject(id: string): Promise<boolean>;
   unlinkProject(id: string): Promise<void>;
+  /** The project's first icon of at least `minSize` real pixels as a data URL, or null. */
+  getProjectIcon(id: string, minSize: number): Promise<string | null>;
+  /** Asks for an image and keeps a copy of it as the project's icon. False when the dialog was cancelled. */
+  chooseProjectIcon(id: string): Promise<boolean>;
+  /** Goes back to the icon found in the project folder (or the letter). */
+  resetProjectIcon(id: string): Promise<void>;
+  /** Commits of one local branch. */
+  getCommits(id: string, branch: string, count: number): Promise<GitCommit[]>;
+
+  // Links
+  addLink(projectId: string, input: ProjectLinkInput): Promise<ProjectLink>;
+  updateLink(id: string, patch: Partial<ProjectLinkInput>): Promise<void>;
+  deleteLink(id: string): Promise<void>;
+
+  // Local tools. `toolId` is ProjectTool.id, so it can be a detected tool; saving one stores the user's copy.
+  addTool(projectId: string, input: ToolInput): Promise<void>;
+  saveTool(projectId: string, toolId: string, input: ToolInput): Promise<void>;
+  /** Deletes what is stored: a tool typed by hand, or the user's changes to a detected one. */
+  deleteTool(id: string): Promise<void>;
+  /** Detected tools are found again on every read, so deleting one hides it until it is restored. */
+  deleteDetectedTool(projectId: string, key: string): Promise<void>;
+  restoreDetectedTool(projectId: string, key: string): Promise<void>;
+  /** Deleted detected tools that can be restored. */
+  getDeletedTools(projectId: string): Promise<DetectedTool[]>;
+  openTool(projectId: string, toolId: string): Promise<ActionResult>;
+  /** The program's own icon as a data URL; null when the program is unknown. */
+  getToolIcon(projectId: string, toolId: string): Promise<string | null>;
+  /** Opens a folder picker; null when cancelled. */
+  pickFolder(): Promise<string | null>;
+
+  // Notes
+  addNote(projectId: string, body: string, visible: boolean): Promise<Note>;
+  updateNote(id: string, body: string): Promise<void>;
+  /** Shows the note to Claude or hides it. */
+  setNoteVisible(id: string, visible: boolean): Promise<void>;
+  deleteNote(id: string): Promise<void>;
 
   // Services
   addService(projectId: string, input: ServiceInput): Promise<Service>;
   updateService(id: string, patch: Partial<ServiceInput>): Promise<void>;
   deleteService(id: string): Promise<void>;
 
-  // Decisions
-  addDecision(projectId: string, input: DecisionInput): Promise<Decision>;
-  updateDecision(id: string, patch: Partial<DecisionInput>): Promise<void>;
-  deleteDecision(id: string): Promise<void>;
-
   // Actions
-  openInEditor(id: string): Promise<ActionResult>;
+  /** Apps found on this computer that can open the project. */
+  getOpenTargets(id: string): Promise<OpenTarget[]>;
+  /** Opens the project folder in an app, or in the default editor. */
+  openProject(id: string, app?: OpenAppId): Promise<ActionResult>;
+  /** Opens CLAUDE.md / AGENTS.md (a path from ProjectDetail.agentDocs) in the default editor, with its project. */
+  openAgentDoc(id: string, file: string): Promise<ActionResult>;
   revealFolder(id: string): Promise<void>;
   openUrl(url: string): Promise<void>;
   openDataFolder(): Promise<void>;
@@ -102,13 +144,32 @@ export const API_METHODS = [
   'deleteProject',
   'relinkProject',
   'unlinkProject',
+  'getProjectIcon',
+  'chooseProjectIcon',
+  'resetProjectIcon',
+  'getCommits',
+  'addLink',
+  'updateLink',
+  'deleteLink',
+  'addTool',
+  'saveTool',
+  'deleteTool',
+  'deleteDetectedTool',
+  'restoreDetectedTool',
+  'getDeletedTools',
+  'openTool',
+  'getToolIcon',
+  'pickFolder',
+  'addNote',
+  'updateNote',
+  'setNoteVisible',
+  'deleteNote',
   'addService',
   'updateService',
   'deleteService',
-  'addDecision',
-  'updateDecision',
-  'deleteDecision',
-  'openInEditor',
+  'getOpenTargets',
+  'openProject',
+  'openAgentDoc',
   'revealFolder',
   'openUrl',
   'openDataFolder',

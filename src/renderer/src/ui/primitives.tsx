@@ -1,4 +1,4 @@
-import { Check, Copy, Loader2, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Loader2, TriangleAlert } from './icons';
 import {
   forwardRef,
   useEffect,
@@ -10,21 +10,23 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { detectSecret } from '../../../shared/secrets';
-import { STATUS_LABELS, type ProjectStatus, type StackInfo } from '../../../shared/types';
+import type { Tone } from '../../../shared/technologies';
+import { STATUS_LABELS, type ProjectStatus } from '../../../shared/types';
 import { useToast } from './overlay';
+import { DancingMascot, Mascot } from './graphics';
+import { STATUS_TONE } from './project';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
   icon?: ReactNode;
-  kbd?: string;
   loading?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', icon, kbd, loading, children, className = '', disabled, ...rest },
+  { variant = 'secondary', size = 'md', icon, loading, children, className = '', disabled, ...rest },
   ref,
 ) {
   return (
@@ -36,57 +38,45 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     >
       {loading ? <Loader2 className="spin" size={15} /> : icon}
       {children && <span className="btn__label">{children}</span>}
-      {kbd && <Kbd subtle={variant !== 'primary'}>{kbd}</Kbd>}
     </button>
   );
 });
 
-export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { label: string; size?: 'sm' | 'md' }>(
-  function IconButton({ label, size = 'md', className = '', children, ...rest }, ref) {
-    return (
-      <button ref={ref} className={`icon-btn icon-btn--${size} ${className}`} aria-label={label} title={label} {...rest}>
-        {children}
-      </button>
-    );
-  },
-);
-
-export function Kbd({ children, subtle }: { children: ReactNode; subtle?: boolean }) {
-  return <kbd className={`kbd ${subtle ? 'kbd--subtle' : ''}`}>{children}</kbd>;
-}
-
-export function StatusDot({ status, size = 8 }: { status: ProjectStatus; size?: number }) {
+export const IconButton = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & { label: string; size?: 'sm' | 'md' }
+>(function IconButton({ label, size = 'md', className = '', children, ...rest }, ref) {
   return (
-    <span
-      className={`status-dot status-dot--${status}`}
-      style={{ width: size, height: size }}
-      aria-label={STATUS_LABELS[status]}
-      role="img"
-    />
-  );
-}
-
-export function Chip({ children, tone = 'neutral', title }: { children: ReactNode; tone?: 'neutral' | 'accent' | 'warning'; title?: string }) {
-  return (
-    <span className={`chip chip--${tone}`} title={title}>
+    <button ref={ref} className={`icon-btn icon-btn--${size} ${className}`} aria-label={label} title={label} {...rest}>
       {children}
-    </span>
+    </button>
+  );
+});
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="kbd">{children}</kbd>;
+}
+
+export function BackLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="back" onClick={onClick}>
+      <ArrowLeft size={16} /> projects <span className="back__key">ESC</span>
+    </button>
   );
 }
 
-export function StackChips({ stack, max = 3 }: { stack: StackInfo[]; max?: number }) {
-  if (!stack.length) return null;
-  const items = stack.flatMap((s) => [s.label, ...s.details]);
-  const shown = items.slice(0, max);
-  const rest = items.length - shown.length;
+export function Dot({ tone }: { tone: Tone }) {
+  return <span className={`dot tone--${tone}`} aria-hidden />;
+}
+
+export function StatusDot({ status }: { status: ProjectStatus }) {
+  return <span className={`dot tone--${STATUS_TONE[status]}`} aria-label={STATUS_LABELS[status]} role="img" />;
+}
+
+export function Chip({ children, tone = 'gray', title }: { children: ReactNode; tone?: Tone; title?: string }) {
   return (
-    <span className="stack-chips">
-      {shown.map((label, i) => (
-        <Chip key={label} tone={i === 0 ? 'accent' : 'neutral'}>
-          {label}
-        </Chip>
-      ))}
-      {rest > 0 && <Chip title={items.slice(max).join(', ')}>+{rest}</Chip>}
+    <span className={`chip tone--${tone}`} title={title}>
+      {children}
     </span>
   );
 }
@@ -95,30 +85,52 @@ export function Spinner({ size = 16 }: { size?: number }) {
   return <Loader2 className="spin" size={size} aria-label="Loading" />;
 }
 
-export function EmptyState({
-  icon,
+/** Full-screen empty state: the mascot, a message and what to do next. */
+export function NothingHere({
+  mood,
   title,
   children,
   actions,
-  compact,
 }: {
-  icon?: ReactNode;
+  mood: 'meh' | 'sad';
   title: string;
-  children?: ReactNode;
-  actions?: ReactNode;
-  compact?: boolean;
+  children: ReactNode;
+  actions: ReactNode;
 }) {
   return (
-    <div className={`empty ${compact ? 'empty--compact' : ''}`}>
-      {icon && <div className="empty__icon">{icon}</div>}
-      <div className="empty__title">{title}</div>
-      {children && <div className="empty__text">{children}</div>}
-      {actions && <div className="empty__actions">{actions}</div>}
+    <div className="stage">
+      <div className="nothing fade-in">
+        <Mascot mood={mood} />
+        <div className="nothing__title">{title}</div>
+        <div className="nothing__text">{children}</div>
+        <div className="nothing__actions">{actions}</div>
+      </div>
     </div>
   );
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Loading() {
+  return (
+    <div className="stage">
+      <div className="loading" role="status">
+        <span className="loading__bubble">
+          <DancingMascot />
+        </span>
+        Loading...
+      </div>
+    </div>
+  );
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -140,7 +152,7 @@ export function Segmented<T extends string>({
   label,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: ReactNode }[];
   onChange: (v: T) => void;
   label: string;
 }) {
@@ -155,6 +167,7 @@ export function Segmented<T extends string>({
           className={`segmented__item ${value === o.value ? 'segmented__item--on' : ''}`}
           onClick={() => onChange(o.value)}
         >
+          {o.icon}
           {o.label}
         </button>
       ))}
@@ -162,7 +175,47 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+/** Two views of the same thing, shown as icons. */
+export function IconToggle<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: { value: T; label: string; icon: ReactNode }[];
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="icon-toggle" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          aria-label={o.label}
+          title={o.label}
+          className={`icon-toggle__item ${value === o.value ? 'icon-toggle__item--on' : ''}`}
+          onClick={() => onChange(o.value)}
+        >
+          {o.icon}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -181,7 +234,15 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
 }
 
 /** One-click copy with a check-mark confirmation and a toast. */
-export function CopyButton({ value, label = 'Copy', toast = 'Copied' }: { value: string; label?: string; toast?: string }) {
+export function CopyButton({
+  value,
+  label = 'Copy',
+  toast = 'Copied',
+}: {
+  value: string;
+  label?: string;
+  toast?: string;
+}) {
   const [done, setDone] = useState(false);
   const { show } = useToast();
   useEffect(() => {
@@ -210,42 +271,41 @@ export function SecretWarning({ value }: { value: string }) {
   const kind = detectSecret(value);
   if (!kind) return null;
   return (
-    <div className="secret-warning" role="alert">
+    <div className="notice tone--red" role="alert">
       <TriangleAlert size={14} />
       <span>
-        Looks like a secret: {kind}. Claude sees everything in the card, so secrets don’t belong here. Link to the entry
-        in your password manager or name the environment variable instead.
+        Looks like a secret: {kind}. Secrets don’t belong here. Link to the entry in your password manager or name the
+        environment variable instead.
       </span>
     </div>
   );
 }
 
 /** Textarea that grows with its content. */
-export const AutoTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function AutoTextarea(
-  { className = '', value, ...rest },
-  forwarded,
-) {
-  const inner = useRef<HTMLTextAreaElement | null>(null);
-  useLayoutEffect(() => {
-    const el = inner.current;
-    if (!el) return;
-    el.style.height = '0px';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-  return (
-    <textarea
-      ref={(el) => {
-        inner.current = el;
-        if (typeof forwarded === 'function') forwarded(el);
-        else if (forwarded) forwarded.current = el;
-      }}
-      className={`textarea ${className}`}
-      value={value}
-      rows={1}
-      {...rest}
-    />
-  );
-});
+export const AutoTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  function AutoTextarea({ className = '', value, ...rest }, forwarded) {
+    const inner = useRef<HTMLTextAreaElement | null>(null);
+    useLayoutEffect(() => {
+      const el = inner.current;
+      if (!el) return;
+      el.style.height = '0px';
+      el.style.height = `${el.scrollHeight}px`;
+    }, [value]);
+    return (
+      <textarea
+        ref={(el) => {
+          inner.current = el;
+          if (typeof forwarded === 'function') forwarded(el);
+          else if (forwarded) forwarded.current = el;
+        }}
+        className={`textarea ${className}`}
+        value={value}
+        rows={1}
+        {...rest}
+      />
+    );
+  },
+);
 
 /**
  * Text that turns into an input on click, saves on blur/Enter, cancels on Escape.
@@ -259,7 +319,6 @@ export function InlineText({
   className = '',
   multiline,
   ariaLabel,
-  viewTransitionName,
 }: {
   value: string;
   fallback?: string;
@@ -268,15 +327,11 @@ export function InlineText({
   className?: string;
   multiline?: boolean;
   ariaLabel: string;
-  viewTransitionName?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
 
-  useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
   useEffect(() => {
     if (editing) {
       ref.current?.focus();
@@ -295,9 +350,11 @@ export function InlineText({
       <button
         type="button"
         className={`inline-text ${className} ${shown ? '' : 'inline-text--empty'}`}
-        onClick={() => setEditing(true)}
-        aria-label={`${ariaLabel}: edit`}
-        style={viewTransitionName ? { viewTransitionName } : undefined}
+        onClick={() => {
+          setDraft(value); // editing starts from the saved text
+          setEditing(true);
+        }}
+        aria-label={`${shown || placeholder}, edit ${ariaLabel.toLowerCase()}`}
       >
         {shown || placeholder}
       </button>

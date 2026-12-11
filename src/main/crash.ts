@@ -6,7 +6,7 @@ import { app, shell } from 'electron';
 import { redactHome } from '../core/paths';
 import type { CrashReport } from '../shared/types';
 
-export const ISSUES_URL = 'https://github.com/project-organizer/project-organizer/issues/new';
+export const ISSUES_URL = 'https://github.com/againHummmus/projectory/issues/new';
 
 let crashDir = '';
 
@@ -15,7 +15,8 @@ export function initCrashReporting(dataDir: string): void {
   process.on('uncaughtException', (err) => writeCrash('main', err));
   process.on('unhandledRejection', (reason) => writeCrash('main (promise)', reason));
   app.on('render-process-gone', (_e, _wc, details) => {
-    if (details.reason !== 'clean-exit') writeCrash('renderer gone', new Error(`${details.reason} (exit ${details.exitCode})`));
+    if (details.reason !== 'clean-exit')
+      writeCrash('renderer gone', new Error(`${details.reason} (exit ${details.exitCode})`));
   });
 }
 
@@ -42,11 +43,18 @@ export function writeCrash(where: string, error: unknown): void {
 
 export function pendingCrash(): CrashReport | null {
   try {
-    const files = fs.readdirSync(crashDir).filter((f) => f.endsWith('.log')).sort();
+    const files = fs
+      .readdirSync(crashDir)
+      .filter((f) => f.endsWith('.log'))
+      .sort();
     const last = files.at(-1);
     if (!last) return null;
     const id = last.replace(/\.log$/, '');
-    return { id, createdAt: new Date(Number(id)).toISOString(), text: fs.readFileSync(path.join(crashDir, last), 'utf8') };
+    return {
+      id,
+      createdAt: new Date(Number(id)).toISOString(),
+      text: fs.readFileSync(path.join(crashDir, last), 'utf8'),
+    };
   } catch {
     return null;
   }
@@ -57,7 +65,9 @@ export async function resolveCrash(id: string, send: boolean): Promise<void> {
   const report = pendingCrash();
   if (send && report && report.id === id) {
     const body = `**What I was doing before the crash:**\n\n\n**Report:**\n\`\`\`\n${report.text.slice(0, 5000)}\n\`\`\``;
-    await shell.openExternal(`${ISSUES_URL}?title=${encodeURIComponent('Crash report')}&body=${encodeURIComponent(body)}`);
+    await shell.openExternal(
+      `${ISSUES_URL}?title=${encodeURIComponent('Crash report')}&body=${encodeURIComponent(body)}`,
+    );
   }
   try {
     for (const f of fs.readdirSync(crashDir)) {

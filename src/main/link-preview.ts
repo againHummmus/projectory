@@ -12,7 +12,8 @@ const MAX_HTML = 768 * 1024;
 const MAX_ICON = 128 * 1024;
 const MAX_IMAGE = 700 * 1024;
 const MAX_ENTRIES = 300;
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 ProjectOrganizer';
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Projectory';
 
 type Entry = { at: number; value: LinkPreview | null };
 
@@ -30,7 +31,10 @@ export function createLinkPreviews(cacheFile: string) {
   const persist = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      const entries = [...cache.entries()].filter(([, v]) => v.value).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_ENTRIES);
+      const entries = [...cache.entries()]
+        .filter(([, v]) => v.value)
+        .sort((a, b) => b[1].at - a[1].at)
+        .slice(0, MAX_ENTRIES);
       try {
         fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
         fs.writeFileSync(cacheFile, JSON.stringify(Object.fromEntries(entries)));
@@ -98,7 +102,19 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array | null
   return out;
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…' };
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  mdash: '—',
+  ndash: '–',
+  laquo: '«',
+  raquo: '»',
+  hellip: '…',
+};
 
 export function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
@@ -112,7 +128,8 @@ export function decodeEntities(s: string): string {
 
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of tag.matchAll(/([a-z:-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi)) out[m[1].toLowerCase()] = m[3] ?? m[4] ?? m[5] ?? '';
+  for (const m of tag.matchAll(/([a-z:-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi))
+    out[m[1].toLowerCase()] = m[3] ?? m[4] ?? m[5] ?? '';
   return out;
 }
 
@@ -154,13 +171,25 @@ export function parseHead(html: string, base: string): ParsedHead {
     if (!href) continue;
     const size = Number(/(\d+)x\d+/.exec(a.sizes || '')?.[1] || 0);
     // Prefer ~32–64px raster or SVG; huge touch icons are fine but last.
-    const score = /\.svg(\?|$)/i.test(href) || a.type === 'image/svg+xml' ? 90 : size ? 100 - Math.abs(size - 48) / 4 : rel.includes('apple') ? 60 : 50;
+    const score =
+      /\.svg(\?|$)/i.test(href) || a.type === 'image/svg+xml'
+        ? 90
+        : size
+          ? 100 - Math.abs(size - 48) / 4
+          : rel.includes('apple')
+            ? 60
+            : 50;
     icons.push({ href, score });
   }
   icons.sort((a, b) => b.score - a.score);
   const fallbackIcon = abs('/favicon.ico');
   return {
-    title: meta['og:title'] || meta['twitter:title'] || decodeEntities(titleTag ?? '').replace(/\s+/g, ' ').trim(),
+    title:
+      meta['og:title'] ||
+      meta['twitter:title'] ||
+      decodeEntities(titleTag ?? '')
+        .replace(/\s+/g, ' ')
+        .trim(),
     description: meta['og:description'] || meta['twitter:description'] || meta.description || '',
     siteName: meta['og:site_name'] || meta['application-name'] || '',
     image: abs(meta['og:image'] || meta['og:image:url'] || meta['twitter:image'] || meta['twitter:image:src']),
@@ -187,7 +216,13 @@ async function fetchPreview(url: string): Promise<LinkPreview | null> {
   const res = await get(url, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5');
   const finalUrl = res.url || url;
   const host = new URL(finalUrl).hostname.replace(/^www\./, '');
-  let head: ParsedHead = { title: '', description: '', siteName: '', image: null, icons: [new URL('/favicon.ico', finalUrl).href] };
+  let head: ParsedHead = {
+    title: '',
+    description: '',
+    siteName: '',
+    image: null,
+    icons: [new URL('/favicon.ico', finalUrl).href],
+  };
   if (res.ok && /html/i.test(res.headers.get('content-type') || '')) {
     const bytes = await readCapped(res, MAX_HTML);
     if (bytes) {

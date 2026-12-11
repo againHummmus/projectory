@@ -1,6 +1,4 @@
 const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-const dateFmt = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' });
-const dateFmtYear = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "just now", "5 minutes ago", "yesterday", "3 weeks ago". */
 export function relativeTime(iso: string | null | undefined, now = Date.now()): string {
@@ -16,18 +14,6 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   if (abs < 86400 * 30) return rtf.format(Math.round(sec / (86400 * 7)), 'week');
   if (abs < 86400 * 365) return rtf.format(Math.round(sec / (86400 * 30)), 'month');
   return rtf.format(Math.round(sec / (86400 * 365)), 'year');
-}
-
-export function shortDate(isoOrDay: string): string {
-  const t = Date.parse(isoOrDay.length === 10 ? `${isoOrDay}T12:00:00` : isoOrDay);
-  if (Number.isNaN(t)) return isoOrDay;
-  return new Date(t).getFullYear() === new Date().getFullYear() ? dateFmt.format(t) : dateFmtYear.format(t);
-}
-
-/** Days since a timestamp, Infinity when unknown. */
-export function daysSince(iso: string | null | undefined): number {
-  if (!iso) return Infinity;
-  return (Date.now() - Date.parse(iso)) / 86400000;
 }
 
 /** 1 file, 2 files */

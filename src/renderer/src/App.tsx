@@ -1,16 +1,17 @@
-import { Command, Settings as SettingsIcon } from 'lucide-react';
+import { Moon, Settings as SettingsIcon, Sun } from './ui/icons';
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { EDITOR_LABELS, type CrashReport, type Settings as SettingsT } from '../../shared/types';
+import { type CrashReport, type Settings as SettingsT } from '../../shared/types';
 import { api, errorMessage, isMac, modKey } from './lib/bridge';
 import { plural } from './lib/format';
-import { useProjects, useShortcuts, withTransition } from './lib/hooks';
+import { suppressTransitions, useChange, useDarkTheme, useProjects, useShortcuts, withTransition } from './lib/hooks';
 import { CommandPalette } from './screens/CommandPalette';
 import { Onboarding } from './screens/Onboarding';
 import { ProjectCard } from './screens/ProjectCard';
-import { ProjectList } from './screens/ProjectList';
+import { NO_FILTERS, ProjectList, type ListFilters } from './screens/ProjectList';
 import { Settings } from './screens/Settings';
+import logo from './assets/logo.png';
 import { Dialog, ToastProvider, useToast } from './ui/overlay';
-import { Button, Kbd, Spinner } from './ui/primitives';
+import { Button, Kbd, Loading, NothingHere } from './ui/primitives';
 
 type Route = { name: 'list' } | { name: 'project'; id: string } | { name: 'settings' };
 
@@ -24,9 +25,7 @@ export function App() {
     <ErrorBoundary>
       <ToastProvider>
         {!settings ? (
-          <div className="app-loading">
-            <Spinner />
-          </div>
+          <Loading />
         ) : !settings.onboarded ? (
           <Onboarding
             onDone={async (crashReports) => {
@@ -48,14 +47,16 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [crash, setCrash] = useState<CrashReport | null>(null);
+  // Kept here so the filters survive a visit to a project.
+  const [filters, setFilters] = useState<ListFilters>(NO_FILTERS);
+  const dark = useDarkTheme();
   const { show } = useToast();
 
   const go = useCallback((r: Route) => withTransition(() => setRoute(r)), []);
-  const editorLabel = settings.editor === 'custom' ? 'editor' : EDITOR_LABELS[settings.editor];
 
   const openEditor = useCallback(
     async (id: string) => {
-      const res = await api.openInEditor(id);
+      const res = await api.openProject(id);
       if (!res.ok) show(res.error, 'danger');
     },
     [show],
@@ -70,6 +71,13 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
     }
   }, [show]);
 
+  const addFolders = useCallback(async () => {
+    const picked = await api.pickFolders();
+    if (!picked.length) return;
+    await api.addRoots(picked);
+    await rescan();
+  }, [rescan]);
+
   // Every launch rescans the saved folders in the background and picks up new projects.
   useEffect(() => {
     void api
@@ -77,7 +85,7 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
       .then((added) => added && show(`Found ${added} ${plural(added, 'new project', 'new projects')}`))
       .catch(() => {});
     void api.getPendingCrash().then(setCrash);
-  }, []);
+  }, [show]); // show is stable: this runs once per launch
 
   const updateSettings = async (patch: Partial<SettingsT>) => setSettings(await api.updateSettings(patch));
 
@@ -96,28 +104,30 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
     [go, rescan],
   );
 
-  const crumb =
-    route.name === 'project' ? projects?.find((p) => p.id === route.id)?.name : route.name === 'settings' ? 'Settings' : null;
-
   return (
     <div className="app">
       <header className={`titlebar ${isMac ? 'titlebar--mac' : ''}`}>
         <button className="titlebar__brand" onClick={() => go({ name: 'list' })}>
-          <span className="logo" aria-hidden />
-          Projects
-          {projects && route.name === 'list' && <span className="titlebar__count">{projects.length}</span>}
+          <img className="titlebar__logo" src={logo} alt="" />
+          Projectory
+          {projects && <span className="titlebar__count">{projects.length}</span>}
         </button>
-        {crumb && (
-          <>
-            <span className="titlebar__sep">/</span>
-            <span className="titlebar__crumb">{crumb}</span>
-          </>
-        )}
         <div className="titlebar__spacer" />
         <button className="titlebar__search" onClick={() => setPaletteOpen(true)}>
-          <Command size={13} />
-          Quick switch
-          <Kbd subtle>{modKey}+K</Kbd>
+          View projects
+          <Kbd>{modKey}+K</Kbd>
+        </button>
+        <button
+          className={`theme-toggle ${dark ? 'theme-toggle--dark' : ''}`}
+          onClick={() => {
+            suppressTransitions();
+            void updateSettings({ theme: dark ? 'light' : 'dark' });
+          }}
+          aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
+          title={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
+        >
+          <Sun className="theme-toggle__sun" size={22} />
+          <Moon className="theme-toggle__moon" size={20} />
         </button>
         <button
           className={`titlebar__icon ${route.name === 'settings' ? 'titlebar__icon--on' : ''}`}
@@ -131,21 +141,24 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
 
       <main className="content" key={route.name === 'project' ? route.id : route.name}>
         {!projects ? (
-          <div className="page page--center">
-            <Spinner />
-          </div>
+          <Loading />
         ) : route.name === 'list' ? (
           <ProjectList
             projects={projects}
+            filters={filters}
+            onFilters={setFilters}
+            groupBy={settings.groupBy}
+            onGroupBy={(groupBy) => void updateSettings({ groupBy })}
+            view={settings.view}
+            onView={(view) => void updateSettings({ view })}
             onOpen={(id) => go({ name: 'project', id })}
             onOpenEditor={(id) => void openEditor(id)}
             onNew={() => setNewOpen(true)}
-            onAddFolders={() => go({ name: 'settings' })}
-            groupBy={settings.groupBy}
-            onGroupBy={(groupBy) => void updateSettings({ groupBy })}
+            onAddFolders={() => void addFolders()}
+            onRescan={rescan}
           />
         ) : route.name === 'project' ? (
-          <ProjectCard id={route.id} editorLabel={editorLabel} onBack={() => go({ name: 'list' })} onOpenEditor={(id) => void openEditor(id)} />
+          <ProjectCard id={route.id} onBack={() => go({ name: 'list' })} onOpenEditor={(id) => void openEditor(id)} />
         ) : (
           <Settings settings={settings} onChange={(p) => void updateSettings(p)} onBack={() => go({ name: 'list' })} />
         )}
@@ -169,18 +182,28 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
         }}
       />
 
-      <Dialog open={!!crash} onClose={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))} labelledBy="crash-title">
+      <Dialog
+        open={!!crash}
+        onClose={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))}
+        labelledBy="crash-title"
+      >
         <h2 id="crash-title" className="dialog__title">
           The app crashed last time
         </h2>
         <p className="dialog__text">
-          You can send a report: GitHub opens with the text filled in, and you see everything before it is sent. Your home
-          folder path is already stripped out.
+          You can send a report: GitHub opens with the text filled in, and you see everything before it is sent. Your
+          home folder path is already stripped out.
         </p>
         <pre className="crash-preview">{crash?.text.slice(0, 600)}</pre>
         <div className="dialog__actions">
-          <Button onClick={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))}>Don’t send</Button>
-          <Button variant="primary" data-autofocus onClick={() => crash && void api.resolveCrash(crash.id, true).then(() => setCrash(null))}>
+          <Button onClick={() => crash && void api.resolveCrash(crash.id, false).then(() => setCrash(null))}>
+            Don’t send
+          </Button>
+          <Button
+            variant="primary"
+            data-autofocus
+            onClick={() => crash && void api.resolveCrash(crash.id, true).then(() => setCrash(null))}
+          >
             Open report
           </Button>
         </div>
@@ -189,11 +212,17 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
   );
 }
 
-function NewIdeaDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+function NewIdeaDialog({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}) {
   const [name, setName] = useState('');
-  useEffect(() => {
-    if (open) setName('');
-  }, [open]);
+  useChange([open], () => open && setName(''));
   const create = async () => {
     if (!name.trim()) return;
     const p = await api.createProject({ name });
@@ -211,7 +240,13 @@ function NewIdeaDialog({ open, onClose, onCreated }: { open: boolean; onClose: (
           void create();
         }}
       >
-        <input className="input input--lg" data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
+        <input
+          className="input input--lg"
+          data-autofocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name"
+        />
         <div className="dialog__actions">
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
@@ -236,17 +271,17 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="app-loading">
-        <div className="empty">
-          <div className="empty__title">Something broke</div>
-          <div className="empty__text">The report was saved locally. Your data is fine: it is stored separately from the UI.</div>
-          <div className="empty__actions">
-            <Button variant="primary" onClick={() => location.reload()}>
-              Reload window
-            </Button>
-          </div>
-        </div>
-      </div>
+      <NothingHere
+        mood="sad"
+        title="Something broke"
+        actions={
+          <Button variant="primary" onClick={() => location.reload()}>
+            Reload window
+          </Button>
+        }
+      >
+        The report was saved locally. Your data is fine: it is stored separately from the UI.
+      </NothingHere>
     );
   }
 }

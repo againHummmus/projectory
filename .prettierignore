@@ -1,0 +1,9 @@
+out/
+release/
+node_modules/
+package-lock.json
+# Sample projects for the stack detectors: their files must stay exactly as written
+test/fixtures/
+# Hand-wrapped prose
+*.md
+.gallery/

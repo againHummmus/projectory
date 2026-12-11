@@ -5,7 +5,10 @@ All your dev projects in one window, and Claude Code and Claude Desktop know the
 
 [Website](https://projectory.website/) · [Download from Microsoft Store](https://apps.microsoft.com/detail/9PKV8TM804N4) · [Docs](https://projectory.website/docs/) · [Guides](https://projectory.website/guides/)
 
-<!-- Add a screenshot or a short GIF of the main window here, e.g. ![Projectory main window](docs/screenshot.png) -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/list-dark.png">
+  <img alt="Projectory main window: project folders grouped by folder on disk, each with its stack and last activity" src="docs/list-light.png">
+</picture>
 
 ## Why
 
@@ -15,17 +18,30 @@ for you and for Claude.
 
 ## Features
 
-- **Finds projects on its own.** Point it at your folders and it finds the projects, their stack and libraries,
-  git and last activity. Every launch picks up new ones. The list is grouped the same way as your folders on disk.
-- **One card per project.** Next step, uncommitted files, prod link with a site preview, services (design,
-  database, tracker…) with icons and MCP IDs, a decision log, and an "Open in VS Code" button.
-- **Git at a glance, read-only.** Uncommitted changes, unpushed commits and recent commits for every project.
-- **Claude knows what you know.** A local read-only MCP server with three tools: `list_projects`, `get_project`,
-  `search`. Connects to Claude Code or Claude Desktop in one click. Hidden notes stay hidden from Claude.
+- **Finds projects on its own.** Point it at your folders and it finds the projects, their icon, stack and libraries,
+  git and last activity. Every launch picks up new ones. View them as folders or a list, grouped the same way as your
+  folders on disk, and filter by status and technology.
+- **One card per project.** Links to production and staging, rich text notes, local tools (your editor and Unity are
+  found for you), services (design, database, tracker…) with MCP IDs, and the project's CLAUDE.md / AGENTS.md.
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/card-dark.png">
+    <img alt="A project card: links, notes with CLAUDE.md and AGENTS.md, services with MCP IDs and local tools" src="docs/card-light.png">
+  </picture>
+
+- **Git at a glance, read-only.** Uncommitted files with line counts, unpushed commits and the commits of any branch.
+- **Open in…** Open a project in VS Code, VSCodium, Cursor, Windsurf or Unity.
+- **Claude knows what you know.** A local MCP server: `list_projects`, `get_project`, `search` to read, and
+  `add_note`, `update_note`, `add_link`, `add_tool`, `update_project` to write down what you ask it to. It never
+  deletes anything. Connects to Claude Code or Claude Desktop in one click. You choose which notes and projects Claude
+  can see.
+
+  ![Claude asks Projectory for a project's folder and Supabase ID, then queries the database](docs/claude.png)
+
 - **Keyboard first.** `Ctrl+K` jump to any project, `Ctrl+O` open in editor, `Ctrl+N` new idea.
 
-Stack detection currently covers Node.js / JavaScript and TypeScript (with notable libraries), React Native,
-Flutter and Unity.
+Stack detection covers 100+ technologies: JavaScript and TypeScript frameworks with notable libraries, React Native,
+Flutter, Unity, Godot, Laravel, Rust and more. See [Stack detection](https://projectory.website/docs/stack-detection/).
 
 ## Privacy
 

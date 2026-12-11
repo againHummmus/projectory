@@ -28,6 +28,6 @@ export const flutterDetector: StackDetector = {
     for (const [dep, label] of NOTABLE) {
       if (new RegExp(`^\\s+${dep}:`, 'm').test(pubspec) && !details.includes(label)) details.push(label);
     }
-    return { id: isFlutter ? 'flutter' : 'dart', label: isFlutter ? 'Flutter' : 'Dart', details };
+    return { id: isFlutter ? 'flutter' : 'dart', label: isFlutter ? 'Flutter' : 'Dart', details, category: 'platform' };
   },
 };

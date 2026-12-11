@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Project Organizer (gallery)</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- The mock must set window.bridge before the renderer's modules evaluate. -->
+    <script type="module">
+      import './mock-bridge.ts';
+      import '../../src/renderer/src/main.tsx';
+    </script>
+  </body>
+</html>

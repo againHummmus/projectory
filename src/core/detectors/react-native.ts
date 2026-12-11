@@ -19,8 +19,8 @@ export const reactNativeDetector: StackDetector = {
 
     if ('expo' in deps) {
       const sdk = majorVersion(deps.expo);
-      return { id: 'expo', label: sdk ? `Expo SDK ${sdk}` : 'Expo', details };
+      return { id: 'expo', label: sdk ? `Expo SDK ${sdk}` : 'Expo', details, category: 'platform' };
     }
-    return { id: 'react-native', label: details.shift() ?? 'React Native', details };
+    return { id: 'react-native', label: details.shift() ?? 'React Native', details, category: 'platform' };
   },
 };

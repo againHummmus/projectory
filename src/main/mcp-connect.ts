@@ -1,12 +1,19 @@
 // "Connect to Claude" in one click: writes our server into Claude Desktop config or registers it in Claude Code.
-// We only touch the "project-organizer" entry and back up the file first.
+// We only touch our own entries ("projectory" and the old "project-organizer") and back up the file first.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { app } from 'electron';
-import { MCP_SERVER_NAME as SERVER_NAME, type ActionResult, type McpConnectionState, type McpStatus, type McpTarget } from '../shared/types';
-
+import { localAppDataDir, storePackageFamily } from '../core/paths';
+import {
+  LEGACY_MCP_SERVER_NAME as LEGACY_NAME,
+  MCP_SERVER_NAME as SERVER_NAME,
+  type ActionResult,
+  type McpConnectionState,
+  type McpStatus,
+  type McpTarget,
+} from '../shared/types';
 
 export interface LaunchConfig {
   command: string;
@@ -14,15 +21,25 @@ export interface LaunchConfig {
   env: Record<string, string>;
 }
 
+/** Must match the alias in build/appx-extensions.xml. */
+const STORE_ALIAS = 'projectory.exe';
+
 export function mcpLaunchConfig(dbPath: string): LaunchConfig {
+  const env = { ELECTRON_RUN_AS_NODE: '1', PROJECTORY_DB: dbPath, PROJECTORY_VERSION: app.getVersion() };
+  const family = storePackageFamily();
+  if (family) {
+    // The install folder of a Store package has the version in its name. The execution alias does not, and the
+    // inline script finds the server next to whatever version it started, so the entry survives updates.
+    return {
+      command: path.join(localAppDataDir(), 'Microsoft', 'WindowsApps', family, STORE_ALIAS),
+      args: ['-e', "require(process.resourcesPath + '/app.asar.unpacked/out/mcp/server.cjs')"],
+      env,
+    };
+  }
   const script = app.isPackaged
     ? path.join(process.resourcesPath, 'app.asar.unpacked', 'out', 'mcp', 'server.cjs')
     : path.join(app.getAppPath(), 'out', 'mcp', 'server.cjs');
-  return {
-    command: process.execPath,
-    args: [script],
-    env: { ELECTRON_RUN_AS_NODE: '1', PROJECT_ORGANIZER_DB: dbPath, PROJECT_ORGANIZER_VERSION: app.getVersion() },
-  };
+  return { command: process.execPath, args: [script], env };
 }
 
 const CONFIG_FILE = 'claude_desktop_config.json';
@@ -64,7 +81,9 @@ function claudeDesktopDirs(): string[] {
     const roaming = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
     return [
       ...subdirs(path.join(local, 'Claude-Data'), (n) => /^claude_/i.test(n)),
-      ...subdirs(path.join(local, 'Packages'), (n) => /^Claude_/i.test(n)).map((p) => path.join(p, 'LocalCache', 'Roaming', 'Claude')),
+      ...subdirs(path.join(local, 'Packages'), (n) => /^Claude_/i.test(n)).map((p) =>
+        path.join(p, 'LocalCache', 'Roaming', 'Claude'),
+      ),
       path.join(roaming, 'Claude'),
     ];
   }
@@ -94,15 +113,20 @@ export function findClaudeCli(): string | null {
   for (const dir of (process.env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
     for (const n of names) candidates.push(path.join(dir, n));
   }
-  candidates.push(...names.map((n) => path.join(home, '.local', 'bin', n)), ...names.map((n) => path.join(home, '.claude', 'local', n)));
-  if (win) candidates.push(path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'npm', 'claude.cmd'));
+  candidates.push(
+    ...names.map((n) => path.join(home, '.local', 'bin', n)),
+    ...names.map((n) => path.join(home, '.claude', 'local', n)),
+  );
+  if (win)
+    candidates.push(path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'npm', 'claude.cmd'));
   else candidates.push('/opt/homebrew/bin/claude', '/usr/local/bin/claude');
   // Binary bundled with the editor extension, newest version first.
   for (const editor of ['.vscode', '.vscode-insiders', '.cursor', '.windsurf']) {
-    const exts = subdirs(path.join(home, editor, 'extensions'), (n) => n.startsWith('anthropic.claude-code-')).sort((a, b) =>
-      b.localeCompare(a, undefined, { numeric: true }),
+    const exts = subdirs(path.join(home, editor, 'extensions'), (n) => n.startsWith('anthropic.claude-code-')).sort(
+      (a, b) => b.localeCompare(a, undefined, { numeric: true }),
     );
-    for (const ext of exts) candidates.push(path.join(ext, 'resources', 'native-binary', win ? 'claude.exe' : 'claude'));
+    for (const ext of exts)
+      candidates.push(path.join(ext, 'resources', 'native-binary', win ? 'claude.exe' : 'claude'));
   }
   return candidates.find(isFile) ?? null;
 }
@@ -115,10 +139,13 @@ function readJson(file: string): Record<string, unknown> | null {
   }
 }
 
-function entryState(entry: unknown, expected: LaunchConfig): McpConnectionState {
+function connectionState(json: Record<string, unknown> | null, expected: LaunchConfig): McpConnectionState {
+  const servers = (json?.mcpServers ?? {}) as Record<string, { command?: string; args?: string[] } | undefined>;
+  const entry = servers[SERVER_NAME];
+  // An entry under the old name still reads the old database: ask the user to update it.
+  if (servers[LEGACY_NAME]) return 'outdated';
   if (!entry || typeof entry !== 'object') return 'not-connected';
-  const e = entry as { command?: string; args?: string[] };
-  const same = e.command === expected.command && JSON.stringify(e.args ?? []) === JSON.stringify(expected.args);
+  const same = entry.command === expected.command && JSON.stringify(entry.args ?? []) === JSON.stringify(expected.args);
   return same ? 'connected' : 'outdated';
 }
 
@@ -138,16 +165,10 @@ export function getMcpStatus(dbPath: string): McpStatus {
 
   let desktop: McpConnectionState = 'not-installed';
   const desktopFile = desktopConfigPath();
-  if (desktopFile) {
-    const json = readJson(desktopFile);
-    desktop = entryState((json?.mcpServers as Record<string, unknown> | undefined)?.[SERVER_NAME], cfg);
-  }
+  if (desktopFile) desktop = connectionState(readJson(desktopFile), cfg);
 
   const codeJson = readJson(claudeCodeConfigPath());
-  const code: McpConnectionState =
-    codeJson || findClaudeCli()
-      ? entryState((codeJson?.mcpServers as Record<string, unknown> | undefined)?.[SERVER_NAME], cfg)
-      : 'not-installed';
+  const code: McpConnectionState = codeJson || findClaudeCli() ? connectionState(codeJson, cfg) : 'not-installed';
 
   return {
     desktop,
@@ -170,8 +191,12 @@ function mergeServerEntry(file: string, cfg: LaunchConfig, extra: Record<string,
     }
     fs.writeFileSync(`${file}.bak`, raw);
   }
-  const servers = (json.mcpServers && typeof json.mcpServers === 'object' ? json.mcpServers : {}) as Record<string, unknown>;
+  const servers = (json.mcpServers && typeof json.mcpServers === 'object' ? json.mcpServers : {}) as Record<
+    string,
+    unknown
+  >;
   servers[SERVER_NAME] = { ...extra, ...cfg };
+  delete servers[LEGACY_NAME];
   json.mcpServers = servers;
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(json, null, 2)}\n`);
@@ -184,7 +209,10 @@ function connectDesktop(cfg: LaunchConfig): ActionResult {
   if (!file) return { ok: false, error: 'Claude Desktop was not found on this computer.' };
   try {
     if (mergeServerEntry(file, cfg))
-      return { ok: false, error: 'The Claude Desktop config is corrupted (invalid JSON). Fix it by hand or copy the settings below.' };
+      return {
+        ok: false,
+        error: 'The Claude Desktop config is corrupted (invalid JSON). Fix it by hand or copy the settings below.',
+      };
     return { ok: true, message: 'Done. Fully quit Claude Desktop (including the tray icon) and open it again.' };
   } catch (err) {
     return { ok: false, error: `Could not write the Claude Desktop config: ${(err as Error).message}` };
@@ -224,8 +252,12 @@ async function connectCode(cfg: LaunchConfig): Promise<ActionResult> {
     await run(cli, ['mcp', 'remove', '--scope', 'user', SERVER_NAME]);
     const env = Object.entries(cfg.env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
     const res = await run(cli, ['mcp', 'add', '--scope', 'user', SERVER_NAME, ...env, '--', cfg.command, ...cfg.args]);
-    if (res.code === 0) return done;
-    if (!fs.existsSync(claudeCodeConfigPath())) return { ok: false, error: `Claude Code returned an error: ${res.output.trim().slice(0, 300)}` };
+    if (res.code === 0) {
+      await run(cli, ['mcp', 'remove', '--scope', 'user', LEGACY_NAME]); // fails harmlessly when there is no old entry
+      return done;
+    }
+    if (!fs.existsSync(claudeCodeConfigPath()))
+      return { ok: false, error: `Claude Code returned an error: ${res.output.trim().slice(0, 300)}` };
   }
   // No CLI (or it failed): user-scope servers live in ~/.claude.json, which is what `claude mcp add --scope user` edits.
   if (!fs.existsSync(claudeCodeConfigPath()))

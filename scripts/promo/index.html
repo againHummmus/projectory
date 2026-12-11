@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Projectory promo</title>
+    <link rel="stylesheet" href="./scene.css" />
+  </head>
+  <body>
+    <div id="frame">
+      <!-- The list window, its Glisk folder and the scattered bits, in app pixels (the "world"). -->
+      <div id="layer-list" class="layer">
+        <div class="dots"></div>
+        <div id="list" class="world">
+          <div id="list-window" class="window">
+            <img src="/.promo/shots/list-light.png" width="1280" height="1300" alt="" />
+          </div>
+          <div id="glisk-fill"></div>
+          <svg id="folder" width="360" height="221" viewBox="0 0 360 221"><path id="folder-path" /></svg>
+          <div id="bits"></div>
+        </div>
+      </div>
+
+      <div id="layer-card" class="layer">
+        <div class="dots"></div>
+        <div id="card" class="world">
+          <div id="card-window" class="window">
+            <img src="/.promo/shots/card-light.png" width="1280" height="1700" alt="" />
+          </div>
+          <div id="toggle-ring"></div>
+        </div>
+      </div>
+
+      <div id="mist-top" class="mist"></div>
+      <div id="mist-bottom" class="mist"></div>
+      <div id="captions"></div>
+
+      <div id="night">
+        <div id="night-bg"></div>
+        <div id="chat">
+          <div class="msg msg--user"><span>What's the Supabase project for Glisk?</span></div>
+          <div class="tool">
+            <span class="tool__mark"></span><span>projectory</span><b>get_project</b><i class="tool__state"></i>
+          </div>
+          <div class="who">Claude</div>
+          <div class="answer" id="answer"></div>
+        </div>
+        <div id="logo">
+          <svg viewBox="0 0 440 352" width="440" height="352">
+            <path class="leaf" id="leaf-pink" fill="#d54b87" />
+            <path class="leaf" id="leaf-orange" fill="#faab00" />
+            <path class="leaf" id="leaf-blue" fill="#0090f2" />
+            <text id="logo-p" x="36" y="312" fill="#fff">P.</text>
+          </svg>
+          <div id="wordmark">Projectory</div>
+          <div id="tagline">All your projects. One window.</div>
+        </div>
+      </div>
+
+      <div id="headlines"></div>
+    </div>
+    <script type="module" src="./scene.ts"></script>
+  </body>
+</html>
