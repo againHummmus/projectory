@@ -1,6 +1,17 @@
 // The whole video is one pure function of time: render(t) sets every style for that instant, so a frame-by-frame
 // render (render.mts) is deterministic. Open the page with ?t=12.5 to look at one moment, or ?play to watch it.
-import layout from '../../.promo/shots/layout.json';
+
+// Where things are on the real screens, measured by capture.mts. Loaded at run time, like the screenshots next to it:
+// .promo/ is not in git, so a static import would break the typecheck on a fresh clone and in CI.
+type Box = { x: number; y: number; width: number; height: number };
+type Shot<K extends string> = { width: number; height: number } & Partial<Record<K, Box | null>>;
+interface Layout {
+  'list-light': Shot<'card' | 'icon'>;
+  'card-light': Shot<'icon' | 'title' | 'links' | 'services' | 'tools' | 'notes' | 'claude'>;
+}
+const response = await fetch('/.promo/shots/layout.json');
+if (!response.ok) throw new Error('No .promo/shots/layout.json: run node scripts/promo/capture.mts first.');
+const layout = (await response.json()) as Layout;
 
 export const DURATION = 28;
 const W = 1080;
@@ -75,7 +86,7 @@ const cardIcon = { x: C.icon!.x + C.icon!.width / 2, y: C.icon!.y + C.icon!.heig
 const ICON_RATIO = 52 / 118; // the orange tile on a folder card vs. on the project screen
 const toggle = { x: C.claude!.x + C.claude!.width / 2, y: C.claude!.y + C.claude!.height / 2 };
 // Where the camera stops on the project screen, from the boxes capture.mts measured (layout.json).
-const mid = (b: { x: number; y: number; width: number; height: number }) => ({
+const mid = (b: Box) => ({
   x: b.x + b.width / 2,
   y: b.y + b.height / 2,
 });
