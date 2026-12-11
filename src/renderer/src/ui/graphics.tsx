@@ -1,4 +1,4 @@
-// Custom shapes from the design: folder, note tab, wave, mascot and the few icons Lucide does not have.
+// Custom shapes from the design: folder, mascot and the few icons Lucide does not have.
 import type { CSSProperties } from 'react';
 
 // ---------- Folder ----------
@@ -15,64 +15,6 @@ export function folderPath(w: number, h = FOLDER_HEIGHT): string {
     `V${h - 10.5}a10 10 0 0 1-10 10`,
     'H10.5a10 10 0 0 1-10-10Z',
   ].join('');
-}
-
-// ---------- Note tab ----------
-
-const TAB_HEIGHT = 30;
-/** Width of a slanted side. Neighbors share it: their sides cross there. */
-const TAB_SIDE = 28;
-const TAB_BODY = 160;
-
-/** The first tab starts at the card's left edge, so its left side is straight. */
-export function noteTab(index: number) {
-  const first = index === 0;
-  const left = first ? 0 : TAB_SIDE;
-  const right = left + TAB_BODY;
-  const width = right + TAB_SIDE;
-  const start = first
-    ? 'M0.5 29.5V12.5a12 12 0 0 1 12-12'
-    : 'M0 29.5C6 29.5 8.5 27.6 10.5 23L17.5 7C19.5 2.4 22 0.5 28 0.5';
-  return {
-    x: first ? 0 : index * (TAB_BODY + TAB_SIDE) - TAB_SIDE,
-    width,
-    /** Centers the title at half the height, where a slanted side has taken half of its width. */
-    padding: `0 ${TAB_SIDE}px 0 ${first ? TAB_SIDE / 2 : TAB_SIDE}px`,
-    /** Outline, also used as the click area. */
-    curve: `${start}H${right}c6 0 8.5 1.9 10.5 6.5l7 16c2 4.6 4.5 6.5 10.5 6.5`,
-  };
-}
-
-/** Width of a row of tabs. */
-export const noteTabsWidth = (count: number) => count * (TAB_BODY + TAB_SIDE);
-
-export function NoteTabShape({ index }: { index: number }) {
-  const { curve, width } = noteTab(index);
-  return (
-    <svg className="note-tab__shape" width={width} height={TAB_HEIGHT} aria-hidden>
-      <path className="note-tab__fill" d={`${curve}V30H${index === 0 ? 0.5 : 0}Z`} />
-      {/* The card's top border, which this tab covers. The active tab hides it and opens into the card. */}
-      <path className="note-tab__base" d={`M0 29.5H${width}`} />
-      <path className="note-tab__line" d={curve} />
-    </svg>
-  );
-}
-
-// ---------- Wave under the project header ----------
-
-export function WaveDivider() {
-  const wave = 'M0 9.5C6.9 2.11 13.79 2.11 20.69 9.5S34.48 16.89 41.38 9.5';
-  return (
-    <svg className="wave" width="100%" height="19" aria-hidden>
-      <defs>
-        <pattern id="wave" width="41.38" height="19" patternUnits="userSpaceOnUse">
-          <path className="wave__fill" d={`${wave}V0H0Z`} />
-          <path className="wave__line" d={wave} />
-        </pattern>
-      </defs>
-      <rect width="100%" height="19" fill="url(#wave)" />
-    </svg>
-  );
 }
 
 // ---------- Mascot ----------

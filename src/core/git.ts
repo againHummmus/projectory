@@ -54,6 +54,25 @@ export function parseStatus(out: string): GitStatus {
   return { branch, changedPaths: changes.map((c) => c.path), changes, ahead };
 }
 
+/** Parses `git diff --numstat -z --no-renames`: path -> lines added and removed. Binary files ("-") are left out. */
+export function parseNumstat(out: string): Map<string, { added: number; removed: number }> {
+  const stats = new Map<string, { added: number; removed: number }>();
+  for (const record of out.split('\0')) {
+    const m = /^(\d+)\t(\d+)\t(.+)$/s.exec(record);
+    if (m) stats.set(m[3], { added: Number(m[1]), removed: Number(m[2]) });
+  }
+  return stats;
+}
+
+/** Adds line counts to the uncommitted files. A repository without commits has nothing to compare with. */
+async function withLineCounts(dir: string, changes: GitChange[]): Promise<GitChange[]> {
+  if (!changes.length) return changes;
+  const out = await runGit(dir, ['diff', 'HEAD', '--numstat', '-z', '--no-renames', '--no-ext-diff']);
+  if (!out) return changes;
+  const stats = parseNumstat(out);
+  return changes.map((c) => ({ ...c, ...stats.get(c.path) }));
+}
+
 const FIELD = '\x1f';
 const RECORD = '\x1e';
 
@@ -119,11 +138,12 @@ export async function getGitInfo(dir: string, commitCount = 5): Promise<GitInfo 
     runGit(dir, ['remote', 'get-url', 'origin']),
   ]);
   if (!status) return null;
+  const changes = await withLineCounts(dir, status.changes.slice(0, 200));
   const remoteUrl = remote?.trim() || null;
   return {
     branch: status.branch,
     changedFiles: status.changedPaths.length,
-    changes: status.changes.slice(0, 200),
+    changes,
     ahead: status.ahead,
     commits: commits.slice(0, commitCount),
     moreCommits: commits.length > commitCount,

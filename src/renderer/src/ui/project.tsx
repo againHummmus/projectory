@@ -1,8 +1,16 @@
-// Pieces that show a project: icon, tiles, status pill and the "Open in…" button.
-import { useEffect, useState } from 'react';
+// Pieces that show a project: icon, tiles, item cards, status pill and the "Open in…" button.
+import { Check, ChevronDown, CircleAlert, Info, Plus, type LucideIcon } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Tone } from '../../../shared/technologies';
 import { normalizeUrl, serviceNameFromUrl } from '../../../shared/text';
-import { type ProjectStatus, type ProjectSummary, type ProjectTool, type Service } from '../../../shared/types';
+import {
+  STATUSES,
+  STATUS_LABELS,
+  type ProjectStatus,
+  type ProjectSummary,
+  type ProjectTool,
+  type Service,
+} from '../../../shared/types';
 import { api, errorMessage } from '../lib/bridge';
 import { useLatest } from '../lib/hooks';
 import { relativeTime } from '../lib/format';
@@ -215,5 +223,86 @@ export function OpenInButton({ project: p, variant }: { project: ProjectSummary;
         )}
       />
     </span>
+  );
+}
+
+// ---------- Cards of tools and services ----------
+
+export function ItemCard({
+  tile,
+  name,
+  icon: Icon,
+  sub,
+  error,
+  title,
+  onOpen,
+  onInfo,
+}: {
+  tile: ReactNode;
+  name: string;
+  icon?: LucideIcon;
+  sub: string;
+  error?: boolean;
+  title?: string;
+  onOpen: () => void;
+  onInfo: () => void;
+}) {
+  return (
+    <div className={`item-card ${error ? 'item-card--error' : ''}`}>
+      <button className="item-card__open" title={title} onClick={onOpen}>
+        {tile}
+        <span className="item-card__text">
+          <span className="item-card__name">
+            <span className="item-card__label">{name}</span>
+            {Icon && <Icon size={15} />}
+          </span>
+          <span className="item-card__sub">
+            {error && <CircleAlert size={13} />}
+            <span className="item-card__label">{sub}</span>
+          </span>
+        </span>
+      </button>
+      <button className="item-card__info" aria-label={`Details: ${name}`} title="Details" onClick={onInfo}>
+        <Info size={14} />
+      </button>
+    </div>
+  );
+}
+
+/** "Add tool", "Add service": the last card of a list. */
+export function AddCard({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="add-card" onClick={onClick}>
+      <Plus size={20} strokeWidth={1.5} />
+      {label}
+    </button>
+  );
+}
+
+/** The same dot as StatusDot: primitives import this file, so it is not imported from there. */
+const StatusMark = ({ status }: { status: ProjectStatus }) => (
+  <span className={`dot tone--${STATUS_TONE[status]}`} aria-hidden />
+);
+
+/** The status pill with its menu, in the project bar and in the project settings. */
+export function StatusSelect({ status, onChange }: { status: ProjectStatus; onChange: (s: ProjectStatus) => void }) {
+  return (
+    <Menu
+      align="end"
+      items={STATUSES.map((s) => ({
+        label: STATUS_LABELS[s],
+        icon: <StatusMark status={s} />,
+        selected: s === status,
+        hint: s === status ? <Check size={14} /> : undefined,
+        onSelect: () => onChange(s),
+      }))}
+      trigger={(t) => (
+        <button className="status-select" aria-label={`Status: ${STATUS_LABELS[status]}`} {...t}>
+          <StatusMark status={status} />
+          {STATUS_LABELS[status]}
+          <ChevronDown size={13} />
+        </button>
+      )}
+    />
   );
 }

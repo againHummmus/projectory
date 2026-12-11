@@ -1,41 +1,10 @@
-import {
-  ArrowDown,
-  BookMarked,
-  Check,
-  ChevronDown,
-  CircleAlert,
-  ExternalLink,
-  FolderOpen,
-  FolderX,
-  GitBranch,
-  Info,
-  Link,
-  Monitor,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Trash2,
-  Unlink,
-  type LucideIcon,
-} from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ExternalLink, FolderOpen, FolderX, Monitor, MoreHorizontal, Pencil, Plus, Trash2, Unlink } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { linkEnvironment, normalizeUrl, prettyUrl } from '../../../shared/text';
-import {
-  STATUSES,
-  STATUS_LABELS,
-  type DetectedTool,
-  type GitChangeKind,
-  type GitCommit,
-  type GitInfo,
-  type ProjectDetail,
-  type ProjectLink,
-  type ProjectTool,
-  type Service,
-} from '../../../shared/types';
+import type { DetectedTool, ProjectDetail, ProjectLink, ProjectTool, Service } from '../../../shared/types';
 import { api, bridge, errorMessage } from '../lib/bridge';
-import { plural, relativeTime } from '../lib/format';
+import { MOCK_MEMBERS, NOT_READY } from '../lib/cloud-mock';
 import { useShortcuts } from '../lib/hooks';
-import { WaveDivider } from '../ui/graphics';
 import {
   ENVIRONMENT_TONE,
   LinkDialog,
@@ -47,14 +16,18 @@ import {
 } from '../ui/item-dialogs';
 import { useLinkPreview } from '../ui/link';
 import { Notes } from '../ui/notes';
-import { Menu, Popover, useConfirm, useToast } from '../ui/overlay';
-import { BackLink, Button, Dot, IconButton, InlineText, Loading, NothingHere, StatusDot } from '../ui/primitives';
-import { ProjectIcon, ServiceTile, ToolTile } from '../ui/project';
+import { Menu, useConfirm, useToast } from '../ui/overlay';
+import { BackLink, Button, Dot, IconButton, InlineText, Loading, NothingHere } from '../ui/primitives';
+import { AddCard, ItemCard, ProjectIcon, ServiceTile, StatusSelect, ToolTile } from '../ui/project';
 import { StackChips } from '../ui/stack';
+import { GitPanel } from './ProjectGit';
+import { Avatar, SettingsPanel } from './ProjectSettings';
 
 /** Resolves false after showing the error, so a dialog can stay open. */
-type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<boolean>;
-type Confirm = (title: string, text: string, action?: string) => Promise<boolean>;
+export type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<boolean>;
+export type Confirm = (title: string, text: string, action?: string) => Promise<boolean>;
+
+type TabId = 'notes' | 'git' | 'settings';
 
 export function ProjectCard({
   id,
@@ -66,6 +39,7 @@ export function ProjectCard({
   onOpenEditor: (id: string) => void;
 }) {
   const [detail, setDetail] = useState<ProjectDetail | null | undefined>(undefined);
+  const [tab, setTab] = useState<TabId>('notes');
   const { show } = useToast();
   const { confirm, element: confirmElement } = useConfirm();
 
@@ -116,14 +90,18 @@ export function ProjectCard({
 
   const p = detail;
   const relink = () => void run(() => api.relinkProject(id));
+  const remove = async () => {
+    const text = 'The card, its links, tools, services and notes will be deleted. The folder on disk stays untouched.';
+    if (!(await confirm(`Delete “${p.name}”?`, text))) return;
+    if (await run(() => api.deleteProject(p.id), 'Project deleted')) onBack();
+  };
 
   return (
     <div className="project">
       {confirmElement}
-      <TopBar project={p} run={run} confirm={confirm} onBack={onBack} onRelink={relink} />
+      <TopBar project={p} run={run} onBack={onBack} onRelink={relink} onDelete={() => void remove()} />
       <Hero project={p} run={run} confirm={confirm} />
-      <WaveDivider />
-      <div className="project__sections">
+      <div className="project__body">
         {p.folderState === 'missing' && (
           <div className="banner tone--orange">
             <FolderX size={16} />
@@ -140,10 +118,35 @@ export function ProjectCard({
             </Button>
           </div>
         )}
-        <Tools project={p} run={run} confirm={confirm} onRelink={relink} />
-        <Services project={p} run={run} confirm={confirm} />
-        <Notes projectId={id} notes={p.notes} confirm={confirm} />
-        <Activity project={p} run={run} onRelink={relink} />
+        <div className="project__columns">
+          <section className="panel project__main">
+            <Tabs project={p} tab={tab} onTab={setTab} />
+            {/* Notes stay mounted: the editor keeps its text, selection and unsaved changes between tabs. */}
+            <div
+              className="tab-panel"
+              role="tabpanel"
+              id="tab-notes"
+              aria-labelledby="tab-notes-tab"
+              hidden={tab !== 'notes'}
+            >
+              <Notes projectId={id} notes={p.notes} confirm={confirm} />
+            </div>
+            {tab === 'git' && (
+              <div className="tab-panel" role="tabpanel" id="tab-git" aria-labelledby="tab-git-tab">
+                <GitPanel project={p} run={run} onRelink={relink} />
+              </div>
+            )}
+            {tab === 'settings' && (
+              <div className="tab-panel" role="tabpanel" id="tab-settings" aria-labelledby="tab-settings-tab">
+                <SettingsPanel project={p} run={run} onDelete={() => void remove()} />
+              </div>
+            )}
+          </section>
+          <aside className="panel project__rail">
+            <Services project={p} run={run} confirm={confirm} />
+            <Tools project={p} run={run} confirm={confirm} onRelink={relink} />
+          </aside>
+        </div>
       </div>
     </div>
   );
@@ -155,40 +158,37 @@ export function ProjectCard({
 function TopBar({
   project: p,
   run,
-  confirm,
   onBack,
   onRelink,
+  onDelete,
 }: {
   project: ProjectDetail;
   run: Runner;
-  confirm: Confirm;
   onBack: () => void;
   onRelink: () => void;
+  onDelete: () => void;
 }) {
-  const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(p.id, patch));
-
+  const { show } = useToast();
   return (
     <div className="project-bar">
       <div className="project-bar__inner">
         <BackLink onClick={onBack} />
         <div className="project-bar__actions">
-          <Menu
-            align="end"
-            items={STATUSES.map((s) => ({
-              label: STATUS_LABELS[s],
-              icon: <StatusDot status={s} />,
-              selected: s === p.status,
-              hint: s === p.status ? <Check size={14} /> : undefined,
-              onSelect: () => void update({ status: s }),
-            }))}
-            trigger={(t) => (
-              <button className="status-select" aria-label={`Status: ${STATUS_LABELS[p.status]}`} {...t}>
-                <StatusDot status={p.status} />
-                {STATUS_LABELS[p.status]}
-                <ChevronDown size={13} />
-              </button>
-            )}
-          />
+          <div className="members" role="group" aria-label="Members">
+            {MOCK_MEMBERS.map((m) => (
+              <Avatar key={m.id} member={m} />
+            ))}
+            <button
+              type="button"
+              className="avatar avatar--add"
+              aria-label="Invite to the project"
+              title="Invite to the project"
+              onClick={() => show(NOT_READY)}
+            >
+              <Plus size={14} />
+            </button>
+          </div>
+          <StatusSelect status={p.status} onChange={(status) => void run(() => api.updateProject(p.id, { status }))} />
           <Menu
             align="end"
             items={[
@@ -206,17 +206,7 @@ function TopBar({
                       onSelect: () => void run(() => api.unlinkProject(p.id), 'Folder unlinked'),
                     },
                   ]),
-              {
-                label: 'Delete project',
-                icon: <Trash2 size={14} />,
-                danger: true,
-                onSelect: async () => {
-                  const text =
-                    'The card, its links, tools, services and notes will be deleted. The folder on disk stays untouched.';
-                  if (!(await confirm(`Delete “${p.name}”?`, text))) return;
-                  if (await run(() => api.deleteProject(p.id), 'Project deleted')) onBack();
-                },
-              },
+              { label: 'Delete project', icon: <Trash2 size={14} />, danger: true, onSelect: onDelete },
             ]}
             trigger={(t) => (
               <IconButton label="More" size="sm" {...t}>
@@ -316,7 +306,7 @@ function Links({ project: p, run, confirm }: { project: ProjectDetail; run: Runn
         </span>
       ))}
       <button className="round-add" aria-label="Add link" title="Add link" onClick={() => setEditing('new')}>
-        <Plus size={13} />
+        <Plus size={16} strokeWidth={1.5} />
       </button>
       {!p.links.length && <span className="app-links__hint">Add a link to production or staging</span>}
 
@@ -337,98 +327,96 @@ function Links({ project: p, run, confirm }: { project: ProjectDetail; run: Runn
   );
 }
 
-// ---------- Cards shared by tools and services ----------
+// ---------- Tabs ----------
 
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+const TAB_IDS: TabId[] = ['notes', 'git', 'settings'];
+const TAB_LABELS: Record<TabId, string> = { notes: 'Notes', git: 'Git', settings: 'Settings' };
+
+function Tabs({ project: p, tab, onTab }: { project: ProjectDetail; tab: TabId; onTab: (t: TabId) => void }) {
+  const changed = p.git?.changedFiles ?? 0;
+  const badges: Record<TabId, ReactNode> = {
+    notes: p.notes.length > 0 && <span className="count-badge">{p.notes.length}</span>,
+    git: changed > 0 && (
+      <span className="count-badge count-badge--warning" title={`${changed} uncommitted`}>
+        {changed}
+      </span>
+    ),
+    settings: null,
+  };
+
+  // Arrows move between tabs, as in any tab list.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = TAB_IDS[(TAB_IDS.indexOf(tab) + step + TAB_IDS.length) % TAB_IDS.length];
+    onTab(next);
+    document.getElementById(`tab-${next}-tab`)?.focus();
+  };
+
+  // One underline that slides to the selected tab. It is measured, because a badge changes a tab's width.
+  const list = useRef<HTMLDivElement>(null);
+  const [ink, setInk] = useState<{ left: number; width: number; moved: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const el = list.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el) return;
+    const measure = () => setInk((prev) => ({ left: el.offsetLeft, width: el.offsetWidth, moved: prev !== null }));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [tab]);
+
   return (
-    <section className="section">
-      <div className="section__head">
-        <h2 className="section__title">{title}</h2>
-        {aside}
-      </div>
+    <div className="tabs" role="tablist" aria-label="Project" onKeyDown={onKeyDown} ref={list}>
+      {ink && (
+        <span
+          className={`tabs__ink ${ink.moved ? 'tabs__ink--moving' : ''}`}
+          style={{ width: ink.width, transform: `translateX(${ink.left}px)` }}
+          aria-hidden
+        />
+      )}
+      {TAB_IDS.map((t) => (
+        <button
+          key={t}
+          type="button"
+          role="tab"
+          id={`tab-${t}-tab`}
+          aria-selected={t === tab}
+          aria-controls={`tab-${t}`}
+          tabIndex={t === tab ? 0 : -1}
+          className={`tab ${t === tab ? 'tab--on' : ''}`}
+          onClick={() => onTab(t)}
+        >
+          {TAB_LABELS[t]}
+          {badges[t]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- Right column: services and local tools ----------
+
+function RailSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rail-section">
+      <h2 className="section__title">{title}</h2>
       {children}
     </section>
   );
 }
 
-function EmptyRow({
-  icon: Icon,
-  title,
-  text,
-  actions,
-}: {
-  icon: LucideIcon;
-  title: string;
-  text: string;
-  actions: ReactNode;
-}) {
+/** A list with nothing in it yet: what goes here, and how to add it. */
+function RailEmpty({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
-    <div className="empty-row">
-      <span className="empty-icon">
-        <Icon size={20} />
-      </span>
-      <div className="empty-row__text">
-        <div className="empty-row__title">{title}</div>
-        <div className="empty-row__sub">{text}</div>
-      </div>
-      <div className="empty-row__actions">{actions}</div>
+    <div className="rail-empty">
+      <div className="rail-empty__title">{title}</div>
+      <div className="rail-empty__text">{text}</div>
+      <div className="rail-empty__actions">{children}</div>
     </div>
   );
 }
-
-function ItemCard({
-  tile,
-  name,
-  icon: Icon,
-  sub,
-  error,
-  title,
-  onOpen,
-  onInfo,
-}: {
-  tile: ReactNode;
-  name: string;
-  icon?: LucideIcon;
-  sub: string;
-  error?: boolean;
-  title?: string;
-  onOpen: () => void;
-  onInfo: () => void;
-}) {
-  return (
-    <div className={`item-card ${error ? 'item-card--error' : ''}`}>
-      <button className="item-card__open" title={title} onClick={onOpen}>
-        {tile}
-        <span className="item-card__text">
-          <span className="item-card__name">
-            <span className="item-card__label">{name}</span>
-            {Icon && <Icon size={15} />}
-          </span>
-          <span className="item-card__sub">
-            {error && <CircleAlert size={13} />}
-            <span className="item-card__label">{sub}</span>
-          </span>
-        </span>
-      </button>
-      <button className="item-card__info" aria-label={`Details: ${name}`} title="Details" onClick={onInfo}>
-        <Info size={14} />
-      </button>
-    </div>
-  );
-}
-
-function AddCard({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button className="item-card item-card--add" onClick={onClick}>
-      <span className="item-card__plus">
-        <Plus size={22} strokeWidth={1.5} />
-      </span>
-      {label}
-    </button>
-  );
-}
-
-// ---------- Local tools ----------
 
 function Tools({
   project: p,
@@ -485,9 +473,9 @@ function Tools({
   };
 
   return (
-    <Section title="Local tools">
+    <RailSection title="Local tools · this computer">
       {p.tools.length ? (
-        <div className="item-grid">
+        <div className="item-list">
           {p.tools.map((t) => (
             <ItemCard
               key={t.id}
@@ -504,30 +492,22 @@ function Tools({
           <AddCard label="Add tool" onClick={() => void add()} />
         </div>
       ) : p.folderState === 'ok' ? (
-        <EmptyRow
-          icon={Monitor}
+        <RailEmpty
           title="No local tools"
           text="Add an app, a folder or a dev server. Tools you deleted can be added back."
-          actions={
-            <Button variant="primary" onClick={() => void add()}>
-              Add tool
-            </Button>
-          }
-        />
+        >
+          <AddCard label="Add tool" onClick={() => void add()} />
+        </RailEmpty>
       ) : (
-        <EmptyRow
-          icon={Monitor}
+        <RailEmpty
           title="No local tools yet"
           text="Pick the project folder — your editor and Unity are found automatically."
-          actions={
-            <>
-              <Button onClick={() => void add()}>Add manually</Button>
-              <Button variant="primary" onClick={onRelink}>
-                Choose folder
-              </Button>
-            </>
-          }
-        />
+        >
+          <Button variant="primary" onClick={onRelink}>
+            Choose folder
+          </Button>
+          <Button onClick={() => void add()}>Add manually</Button>
+        </RailEmpty>
       )}
 
       {(tool || open === 'new') && (
@@ -545,11 +525,9 @@ function Tools({
           onRestore={(t) => void restore(t)}
         />
       )}
-    </Section>
+    </RailSection>
   );
 }
-
-// ---------- External services ----------
 
 function Services({ project: p, run, confirm }: { project: ProjectDetail; run: Runner; confirm: Confirm }) {
   const [open, setOpen] = useState<string | 'new' | null>(null);
@@ -557,25 +535,21 @@ function Services({ project: p, run, confirm }: { project: ProjectDetail; run: R
   const close = () => setOpen(null);
 
   return (
-    <Section title="External services">
+    <RailSection title="Services · shared">
       {p.services.length ? (
-        <div className="item-grid">
+        <div className="item-list">
           {p.services.map((s) => (
             <ServiceCard key={s.id} service={s} onInfo={() => setOpen(s.id)} />
           ))}
           <AddCard label="Add service" onClick={() => setOpen('new')} />
         </div>
       ) : (
-        <EmptyRow
-          icon={Link}
-          title="No external services connected"
+        <RailEmpty
+          title="No services yet"
           text="Paste a link to Notion, Figma or YouTrack — the service is detected from the URL."
-          actions={
-            <Button variant="primary" onClick={() => setOpen('new')}>
-              Add link
-            </Button>
-          }
-        />
+        >
+          <AddCard label="Add service" onClick={() => setOpen('new')} />
+        </RailEmpty>
       )}
 
       {(service || open === 'new') && (
@@ -594,7 +568,7 @@ function Services({ project: p, run, confirm }: { project: ProjectDetail; run: R
           }}
         />
       )}
-    </Section>
+    </RailSection>
   );
 }
 
@@ -614,239 +588,5 @@ function ServiceCard({ service: s, onInfo }: { service: Service; onInfo: () => v
       onOpen={() => (url ? void api.openUrl(url) : onInfo())}
       onInfo={onInfo}
     />
-  );
-}
-
-// ---------- Activity ----------
-
-const COLLAPSED = 5;
-const EXPANDED = 50;
-
-function Activity({ project: p, run, onRelink }: { project: ProjectDetail; run: Runner; onRelink: () => void }) {
-  const [editingRepo, setEditingRepo] = useState(false);
-  const [branch, setBranch] = useState<string | null>(null);
-  const git = p.git;
-  const repoUrl = git?.webUrl ?? normalizeUrl(p.record.repoUrl);
-  // The picked branch may be deleted while the card is open.
-  const shown = branch && git?.branches.includes(branch) ? branch : (git?.branch ?? null);
-
-  return (
-    <Section
-      title="Activity"
-      aside={
-        <>
-          {git && (git.changedFiles > 0 || !!git.ahead) && <Uncommitted git={git} />}
-          <span className="section__spacer" />
-          {repoUrl && (
-            <button className="git-chip" title={repoUrl} onClick={() => void api.openUrl(repoUrl)}>
-              <BookMarked size={14} />
-              <span className="git-chip__label">{prettyUrl(repoUrl)}</span>
-              <span aria-hidden>↗</span>
-            </button>
-          )}
-          {git && shown && (
-            <Menu
-              align="end"
-              className="menu--branches"
-              items={git.branches.map((b) => ({
-                label: b,
-                selected: b === shown,
-                hint: b === shown ? <Check size={14} /> : undefined,
-                onSelect: () => setBranch(b),
-              }))}
-              trigger={(t) => (
-                <button
-                  className="git-chip"
-                  title="Show commits of another branch"
-                  disabled={!git.branches.length}
-                  {...t}
-                >
-                  <GitBranch size={14} />
-                  <span className="git-chip__label">{shown}</span>
-                  <ChevronDown size={12} />
-                </button>
-              )}
-            />
-          )}
-        </>
-      }
-    >
-      {git ? (
-        <Timeline key={shown ?? ''} projectId={p.id} git={git} branch={shown} />
-      ) : (
-        <NoRepository project={p} hasUrl={!!repoUrl} onPaste={() => setEditingRepo(true)} onRelink={onRelink} />
-      )}
-
-      {editingRepo && (
-        <TextDialog
-          title="Repository"
-          label="Repository URL"
-          hint="A shortcut to the repository. Commits are read from the local folder."
-          initial={p.record.repoUrl}
-          placeholder="https://github.com/me/project"
-          validate={(v) => !!normalizeUrl(v)}
-          onClose={() => setEditingRepo(false)}
-          onSubmit={(v) => run(() => api.updateProject(p.id, { repoUrl: v }))}
-        />
-      )}
-    </Section>
-  );
-}
-
-function NoRepository({
-  project: p,
-  hasUrl,
-  onPaste,
-  onRelink,
-}: {
-  project: ProjectDetail;
-  hasUrl: boolean;
-  onPaste: () => void;
-  onRelink: () => void;
-}) {
-  const unreadable = p.folderState === 'ok' && p.activity?.hasGit;
-  return (
-    <div className="empty-card">
-      <span className="empty-icon">
-        <GitBranch size={20} />
-      </span>
-      <div className="empty-row__title">{unreadable ? 'Could not read the repository' : 'No repository connected'}</div>
-      <div className="empty-row__sub empty-card__text">
-        {unreadable
-          ? 'Make sure git is installed and works in this folder.'
-          : p.folderState === 'ok'
-            ? 'This folder is not a git repository. Commits show up here after “git init”.'
-            : 'Link the project folder to see its commits for the selected branch.'}
-      </div>
-      <div className="empty-row__actions">
-        <Button onClick={onPaste}>{hasUrl ? 'Edit repository URL' : 'Paste repository URL'}</Button>
-        {p.folderState !== 'ok' && (
-          <Button variant="primary" onClick={onRelink}>
-            Choose project folder
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const CHANGE_LABEL: Record<GitChangeKind, string> = {
-  modified: 'modified',
-  added: 'new',
-  untracked: 'new',
-  deleted: 'deleted',
-  renamed: 'renamed',
-  conflict: 'conflict',
-};
-
-function Uncommitted({ git }: { git: GitInfo }) {
-  const unpushed = git.ahead ? `${git.ahead} unpushed ${plural(git.ahead, 'commit', 'commits')}` : null;
-  const label = git.changedFiles
-    ? `${git.changedFiles} ${plural(git.changedFiles, 'change', 'changes')} uncommitted`
-    : unpushed;
-  const hidden = git.changedFiles - git.changes.length;
-  return (
-    <Popover
-      label="Uncommitted changes"
-      className="changes"
-      trigger={(t) => (
-        <button className="uncommitted tone--orange" {...t}>
-          <CircleAlert size={16} />
-          {label}
-        </button>
-      )}
-    >
-      {() => (
-        <>
-          <ul className="changes__list">
-            {git.changes.map((c) => (
-              <li key={c.path} className="changes__item">
-                <span className={`changes__kind changes__kind--${c.kind}`}>{CHANGE_LABEL[c.kind]}</span>
-                <span className="mono changes__path" title={c.path}>
-                  {c.path}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {hidden > 0 && <div className="changes__foot">and {hidden} more</div>}
-          {unpushed && <div className="changes__foot">{unpushed}</div>}
-        </>
-      )}
-    </Popover>
-  );
-}
-
-function Timeline({ projectId, git, branch }: { projectId: string; git: GitInfo; branch: string | null }) {
-  const [expanded, setExpanded] = useState(false);
-  const isCurrent = branch === git.branch;
-  // The card already carries the latest commits of the checked out branch.
-  const [loaded, setLoaded] = useState<GitCommit[] | null>(null);
-  const head = git.commits[0]?.hash;
-  const needsLoad = !!branch && (expanded || !isCurrent);
-
-  useEffect(() => {
-    if (!needsLoad || !branch) return;
-    let alive = true;
-    void api.getCommits(projectId, branch, EXPANDED).then(
-      (list) => alive && setLoaded(list),
-      () => alive && setLoaded([]),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [projectId, branch, needsLoad, head]);
-
-  const all = loaded ?? (isCurrent ? git.commits : null);
-  if (!all) return <div className="timeline timeline--empty">Loading…</div>;
-  if (!all.length) return <div className="timeline timeline--empty">No commits yet.</div>;
-
-  const commits = expanded ? all : all.slice(0, COLLAPSED);
-  const canExpand = !!branch && (loaded ? loaded.length > COLLAPSED : git.moreCommits);
-  return (
-    <div className={`timeline ${canExpand && !expanded ? 'timeline--faded' : ''}`}>
-      <ol>
-        {commits.map((c) => (
-          <li key={c.hash} className="commit">
-            <span className="commit__rail" aria-hidden />
-            <span className="commit__kind" title={c.hash}>
-              commit
-            </span>
-            <span className="commit__subject" title={`${c.subject} — ${c.author}`}>
-              {c.subject}
-            </span>
-            <time className="commit__date" dateTime={c.date} title={new Date(c.date).toLocaleString('en')}>
-              {relativeTime(c.date)}
-            </time>
-          </li>
-        ))}
-      </ol>
-      {canExpand && <ScrollHint expanded={expanded} onClick={() => setExpanded((e) => !e)} />}
-    </div>
-  );
-}
-
-function ScrollHint({ expanded, onClick }: { expanded: boolean; onClick: () => void }) {
-  const [bob, setBob] = useState(false);
-  const hovered = useRef(false);
-  const label = expanded ? 'Show fewer commits' : 'Show more commits';
-  return (
-    <button
-      className={`scroll-hint ${expanded ? 'scroll-hint--up' : ''} ${bob ? 'scroll-hint--bob' : ''}`}
-      aria-label={label}
-      title={label}
-      aria-expanded={expanded}
-      onClick={onClick}
-      onMouseEnter={() => {
-        hovered.current = true;
-        setBob(true);
-      }}
-      onMouseLeave={() => {
-        hovered.current = false;
-      }}
-      // The end of a round: the arrow is in the center, so stopping here does not make it jump.
-      onAnimationIteration={() => !hovered.current && setBob(false)}
-    >
-      <ArrowDown size={20} strokeWidth={1.5} />
-    </button>
   );
 }

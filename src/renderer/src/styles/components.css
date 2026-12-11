@@ -110,36 +110,44 @@
   }
 }
 
-/* Dashed circle with a plus */
-.round-add,
-.item-card__plus {
-  position: relative;
+/* Circle with a plus ("Add link") */
+.round-add {
   display: inline-grid;
   place-items: center;
   flex: none;
   width: 32px;
   height: 32px;
   border-radius: 50%;
+  border: 1px dashed var(--accent-border); /* dashed in the design */
+  background: var(--surface);
   color: var(--accent);
 }
-.round-add--sm {
-  width: 22px;
-  height: 22px;
+.round-add:hover {
+  border-color: var(--accent);
 }
-/* On hover only the outline turns: a quarter in 1.5 s, as in Figma. Pausing keeps it from jumping back. */
-.round-add::before,
-.item-card__plus::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1px dashed var(--accent-border);
-  border-radius: 50%;
-  animation: spin 6s linear infinite paused;
+
+/* A text link that is a button: blue, gray or red */
+.text-button {
+  color: var(--accent);
+  font-weight: 500;
+  transition: var(--dissolve);
 }
-.round-add:hover::before,
-.note-tab--add:hover .round-add::before,
-.item-card--add:hover .item-card__plus::before {
-  animation-play-state: running;
+.text-button:hover {
+  color: var(--accent-hover);
+}
+.text-button--gray {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.text-button--gray:hover {
+  color: var(--text);
+}
+.text-button--danger {
+  color: var(--red-text);
+  font-weight: 400;
+}
+.text-button--danger:hover {
+  color: var(--red-hover);
 }
 
 /* ---------- Kbd, back link ---------- */

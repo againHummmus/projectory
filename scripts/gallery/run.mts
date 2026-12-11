@@ -39,6 +39,20 @@ const inCard = (then?: (page: Page) => Promise<unknown>) => async (page: Page) =
   await page.waitForTimeout(300);
   await then?.(page);
 };
+const openTab = (name: 'Git' | 'Settings') => (page: Page) =>
+  page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+const inTab = (name: 'Git' | 'Settings', then?: (page: Page) => Promise<unknown>) =>
+  inCard(async (p) => {
+    await openTab(name)(p);
+    await then?.(p);
+  });
+/** Selects the second line of the open note, so the formatting bubble shows. */
+const selectNoteText = async (p: Page) => {
+  const line = p.locator('.note-body > p').nth(1);
+  await line.click();
+  await p.keyboard.press('End');
+  await p.keyboard.press('Shift+Home');
+};
 
 const SHOTS: Shot[] = [
   { name: 'app-loading', title: 'App: loading', scenario: 'app-loading' },
@@ -84,6 +98,12 @@ const SHOTS: Shot[] = [
   { name: 'list-empty', title: 'List: no projects yet', scenario: 'list-empty' },
   { name: 'list', title: 'List: folder cards, grouped by folder', scenario: 'list', height: 1300 },
   { name: 'list-rows', title: 'List: rows', scenario: 'list-rows', height: 1000 },
+  {
+    name: 'list-scrolled',
+    title: 'List: scrolled, projects show blurred through the sticky bar',
+    scenario: 'list',
+    steps: (p) => p.locator('.content').evaluate((el) => el.scrollTo(0, 160)),
+  },
   { name: 'list-by-status', title: 'List: grouped by status', scenario: 'list-by-status', height: 1300 },
   {
     name: 'list-keyboard',
@@ -145,10 +165,48 @@ const SHOTS: Shot[] = [
   { name: 'card-not-found', title: 'Card: project not found', scenario: 'card-not-found', steps: openFirstProject },
   {
     name: 'card-full',
-    title: 'Card: everything filled, missing tool, broken service link, uncommitted changes',
+    title: 'Card, Notes tab: everything filled, missing tool, broken service link',
     scenario: 'card-full',
     steps: inCard(),
-    height: 1700,
+    height: 1100,
+  },
+  {
+    name: 'card-git',
+    title: 'Card, Git tab: uncommitted files with line counts, unpushed commits',
+    scenario: 'card-full',
+    steps: inTab('Git'),
+    height: 1100,
+  },
+  {
+    name: 'card-git-all-changes',
+    title: 'Card, Git tab: all uncommitted files',
+    scenario: 'card-full',
+    steps: inTab('Git', (p) => p.getByRole('button', { name: 'Show all' }).click()),
+    height: 1200,
+  },
+  {
+    name: 'card-settings',
+    title: 'Card, Settings tab (members, sync and MCP access are placeholders)',
+    scenario: 'card-full',
+    steps: inTab('Settings'),
+    height: 1500,
+  },
+  {
+    name: 'card-note-format',
+    title: 'Card: selected text, formatting toolbar',
+    scenario: 'card-full',
+    steps: inCard(selectNoteText),
+  },
+  {
+    name: 'card-note-slash',
+    title: 'Card: "/" menu of blocks',
+    scenario: 'card-full',
+    steps: inCard(async (p) => {
+      await p.locator('.note-body > p').nth(1).click();
+      await p.keyboard.press('End');
+      await p.keyboard.press('Enter');
+      await p.keyboard.type('/');
+    }),
   },
   {
     name: 'card-empty',
@@ -175,14 +233,14 @@ const SHOTS: Shot[] = [
     name: 'card-git-unreadable',
     title: 'Card: git present but unreadable',
     scenario: 'card-git-unreadable',
-    steps: inCard(),
+    steps: inTab('Git'),
     height: 1400,
   },
   {
     name: 'card-no-commits',
     title: 'Card: repository without commits',
     scenario: 'card-no-commits',
-    steps: inCard(),
+    steps: inTab('Git'),
     height: 1400,
   },
   {
@@ -207,18 +265,11 @@ const SHOTS: Shot[] = [
     }),
   },
   {
-    name: 'card-uncommitted',
-    title: 'Card: uncommitted changes popover',
-    scenario: 'card-full',
-    height: 1700,
-    steps: inCard((p) => p.locator('.uncommitted').click()),
-  },
-  {
     name: 'card-commits-expanded',
-    title: 'Card: commits expanded',
+    title: 'Card, Git tab: commits expanded',
     scenario: 'card-full',
-    height: 1900,
-    steps: inCard((p) => p.getByRole('button', { name: 'Show more commits' }).click()),
+    height: 1500,
+    steps: inTab('Git', (p) => p.getByRole('button', { name: 'Show more commits' }).click()),
   },
   {
     name: 'card-tool-dialog',
@@ -242,7 +293,7 @@ const SHOTS: Shot[] = [
     name: 'card-add-service',
     title: 'Card: add service',
     scenario: 'card-empty',
-    steps: inCard((p) => p.locator('.empty-row').getByRole('button', { name: 'Add link' }).click()),
+    steps: inCard((p) => p.locator('.project__rail').getByRole('button', { name: 'Add service' }).click()),
   },
   {
     name: 'card-link-dialog',
@@ -522,9 +573,9 @@ function report(results: Result[], tokens: Record<Theme, Record<string, string>>
     const cells = THEMES.map((t) => {
       const fg = tokens[t][p.fg];
       const bg = tokens[t][p.bg];
-      if (!/^#[0-9a-f]{6}$/i.test(fg ?? '') || !/^#[0-9a-f]{6}$/i.test(bg ?? '')) return '<td>—</td>';
+      if (!/^#[0-9a-f]{6}$/i.test(fg ?? '') || !/^#[0-9a-f]{6}$/i.test(bg ?? '')) return '<td>â€”</td>';
       const c = contrast(fg, bg);
-      return `<td class="${c >= need ? 'ok' : 'bad'}"><span class="sw" style="background:${bg};color:${fg}">Aa ●</span> ${c.toFixed(2)}</td>`;
+      return `<td class="${c >= need ? 'ok' : 'bad'}"><span class="sw" style="background:${bg};color:${fg}">Aa â—</span> ${c.toFixed(2)}</td>`;
     }).join('');
     return `<tr><td class="mono">${p.fg}</td><td class="mono">${p.bg}</td><td>${p.kind === 'text' ? 'text 4.5' : p.kind === 'ui' ? 'UI 3.0' : 'decoration'}</td>${cells}</tr>`;
   }).join('');
@@ -540,9 +591,9 @@ function report(results: Result[], tokens: Record<Theme, Record<string, string>>
           const issues = r.axe
             .map(
               (v) =>
-                `<li><span class="imp imp--${v.impact}">${v.impact}</span> <a href="${v.url}">${v.id}</a> ×${v.nodes.length}<ul>${v.nodes
+                `<li><span class="imp imp--${v.impact}">${v.impact}</span> <a href="${v.url}">${v.id}</a> Ã—${v.nodes.length}<ul>${v.nodes
                   .slice(0, 6)
-                  .map((n) => `<li class="mono sub">${esc(n.target)}${n.detail ? ` — ${esc(n.detail)}` : ''}</li>`)
+                  .map((n) => `<li class="mono sub">${esc(n.target)}${n.detail ? ` â€” ${esc(n.detail)}` : ''}</li>`)
                   .join('')}</ul></li>`,
             )
             .join('');
@@ -557,7 +608,7 @@ function report(results: Result[], tokens: Record<Theme, Record<string, string>>
         ? `<details><summary>Tab order: ${light.focus.length} stops${hidden ? `, <b class="bad-t">${hidden} without a visible focus style</b>` : ''}</summary><ol class="focus">${light.focus
             .map(
               (f) =>
-                `<li class="${f.visible ? '' : 'bad-t'}">${esc(f.label)}${f.visible ? '' : ' — no visible focus'}</li>`,
+                `<li class="${f.visible ? '' : 'bad-t'}">${esc(f.label)}${f.visible ? '' : ' â€” no visible focus'}</li>`,
             )
             .join('')}</ol></details>`
         : '';
@@ -585,7 +636,7 @@ function report(results: Result[], tokens: Record<Theme, Record<string, string>>
   .ok{color:#16613a}.bad{color:#b91c1c;font-weight:600}.bad-t{color:#b91c1c}.sw{display:inline-block;padding:1px 6px;border:1px solid #ccc;border-radius:4px;font-weight:600}
   details{margin-top:10px}pre{font-size:12px;background:#f7f7f4;padding:10px;border-radius:6px;max-height:420px;overflow:auto}.focus{columns:2;font-size:13px}
   </style></head><body><header><h1>Projectory: every screen state, light and dark</h1>
-  <div class="sub">${names.length} states × 2 themes · generated ${new Date().toLocaleString('en')} · axe-core tags: WCAG 2.2 A/AA + best practices · fake data from scripts/gallery/mock-bridge.ts</div>
+  <div class="sub">${names.length} states Ã— 2 themes Â· generated ${new Date().toLocaleString('en')} Â· axe-core tags: WCAG 2.2 A/AA + best practices Â· fake data from scripts/gallery/mock-bridge.ts</div>
   <div class="toc">${toc}</div></header><main>
   <section><h2>Accessibility summary (axe, all screens)</h2>${ruleRows ? `<table><tr><th>Impact</th><th>Rule</th><th>Nodes</th><th>Where</th></tr>${ruleRows}</table>` : '<p class="ok">No axe violations.</p>'}
   <h2>Token contrast (computed from tokens.css)</h2><div class="sub">axe checks only text it can see. Status dots, borders and other non-text UI need 3:1 (WCAG 1.4.11); that is checked here.</div>

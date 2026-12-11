@@ -71,14 +71,14 @@
   --accent: #0090f2;
   --accent-hover: #0083dd;
   --accent-soft: #e6f5ff;
-  --accent-border: #c4dff2;
+  --accent-border: rgb(96 183 255 / 35%);
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent);
 
   /* Tones: used by statuses, tags, tiles and environments through the .tone--* classes. */
-  --green: #659c00;
-  --green-tint: #659c00;
-  --green-surface: #ebfdca;
-  --green-text: #517d00;
+  --green: #4ea600; /* as bright as white letters on it allow (3:1) */
+  --green-tint: #4ea600;
+  --green-surface: #e3fbbd;
+  --green-text: #3a7a00; /* darker than --green: 4.7:1 on its surface */
   --pink: #d54b87;
   --pink-tint: #d54b87;
   --pink-surface: #f9d3e3;
@@ -136,10 +136,10 @@
     --accent-soft: #12304a;
     --accent-border: #1d4d75;
 
-    --green: #82c21a;
-    --green-tint: #82c21a;
-    --green-surface: #2b3a16;
-    --green-text: #82c21a;
+    --green: #8fdc22;
+    --green-tint: #8fdc22;
+    --green-surface: #2a4512;
+    --green-text: #8fdc22;
     --pink: #e0649a;
     --pink-tint: #e0649a;
     --pink-surface: #3f2130;

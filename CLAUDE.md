@@ -7,10 +7,13 @@ to Claude through a local read-only MCP server. UI is in English.
 read-only MCP. Do not add features outside this list (tasks, deploys, time tracking, cloud, MCP write, design tokens
 editor, people, domains…) unless the user explicitly asks — every new feature must answer a real pain after two weeks
 of use. The Figma activity feed also shows tasks and deploys: left out on purpose, they need third-party APIs and tokens.
+The cloud (members, sync, sharing), a project's own icon and MCP access per project are in the design but have no logic
+yet: they are placeholders from `renderer/lib/cloud-mock.ts` (a click says "Coming soon"). Keep every mock there.
 
 **Design:** Figma page "Redesign" (light + dark). Tokens come from its variables (Scale, theme-light, theme-dark).
 Kept on purpose although the mockups do not have them: grouping by folder/status, MCP ID, link previews
-in Settings, the "…" menu and the uncommitted files list on the project screen.
+in Settings and the "…" menu on the project screen. The project screen = header, then tabs (Notes, Git, Settings) on the
+left and services + local tools on the right ("Project — tabs · Notes / Git / Settings").
 
 ## Commands
 
@@ -55,9 +58,10 @@ src/core/     pure Node, no Electron. The single data layer used by BOTH main an
 src/main/     Electron main: window, IPC (api.ts implements Api), editor launch, MCP connect, crash logs
 src/preload/  exposes window.bridge = { api, on, platform } — methods listed in API_METHODS
 src/mcp/      MCP server (3 tools). Bundled standalone to out/mcp/server.cjs by vite.mcp.config.mts
-src/renderer/ React UI. styles/tokens.css = design tokens; ui/ = components (graphics.tsx = folder, wave, mascot;
+src/renderer/ React UI. styles/tokens.css = design tokens; ui/ = components (graphics.tsx = folder, mascot;
               brands.tsx = Simple Icons registry; stack.tsx = tags; project.tsx = icons and logos; notes.tsx = TipTap
-              editor; item-dialogs.tsx = link/tool/service dialogs); screens/ = screens
+              editor; item-dialogs.tsx = link/tool/service dialogs); screens/ = screens (ProjectCard.tsx = project
+              screen, its Git and Settings tabs in ProjectGit.tsx / ProjectSettings.tsx)
 test/         vitest; test/fixtures = sample project per stack
 ```
 
@@ -82,7 +86,8 @@ Rules:
   Previews are a cache (`link-previews.json` next to the DB), never SQLite.
 - **Links:** project links are where the project itself runs (production, staging…). Design, database, tracker,
   hosting… are services (name, type, url, MCP id, environment, note).
-- **Git is only read.** The branch picker shows another branch's log, it never checks anything out.
+- **Git is only read.** The branch picker shows another branch's log, it never checks anything out. Line counts of
+  uncommitted files come from `git diff HEAD --numstat` (none for untracked and binary files).
 - **Stack tags:** color and logo depend only on the technology's name (`shared/technologies.ts`), never on the project
   or the position. Project cards and rows show up to three tags in one line (`FittedStack`), the rest is an accent
   "+N" with their names in a tooltip. The project screen shows all of them.
@@ -94,8 +99,10 @@ Rules:
   Simple Icons (by link, then by exact name) → site icon from the link preview → letter in a circle. Import only the
   icons listed in `brands.tsx`, and check an icon's title: slugs can belong to another brand ("sharp" is not C#).
 - **Fonts** (Inter, Archivo) are bundled from @fontsource-variable. Nothing is loaded from the web.
-- **Note editor:** after the first render the open tabs live in the component, not in the loaded card: never reset them
-  from a reload. Saves go through one queue (`useNoteSaver`) and are flushed when the screen closes.
+- **Note editor:** after the first render the open notes live in the component, not in the loaded card: never reset them
+  from a reload. Saves go through one queue (`useNoteSaver`) and are flushed when the screen closes. The Notes tab stays
+  mounted (hidden) while another tab is open. The first line is shown as the note's title. Formatting is a toolbar always
+  above the text (sticky under the project bar, as in Word); blocks also come from "/" at the start of a line.
 - **List grouping:** `folderGroup` = folder under the scan root (`core/paths.ts`), computed live, never stored.
 - **Mac-ready:** paths via `path.join`, no Windows-only APIs; platform branches only in `core/paths.ts`,
   `main/mcp-connect.ts`, `main/editor.ts`, `main/index.ts` (window chrome).

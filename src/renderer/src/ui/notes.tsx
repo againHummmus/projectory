@@ -1,4 +1,4 @@
-// Note tabs with a rich text editor. Everything is saved automatically.
+// The project's notes: a list on the left, a rich text editor on the right. Everything is saved automatically.
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react';
@@ -8,60 +8,36 @@ import {
   Check,
   ChevronDown,
   Code,
+  EyeOff,
+  Heading1,
+  Heading2,
+  Heading3,
   Italic,
   Link,
   List,
   ListChecks,
   ListOrdered,
+  Pilcrow,
   Plus,
   SquareCode,
   Strikethrough,
   TextQuote,
+  Trash2,
   Underline,
-  X,
   type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { noteTitle, noteToText, parseNote } from '../../../shared/notes';
 import { normalizeUrl } from '../../../shared/text';
 import type { Note } from '../../../shared/types';
 import { api, errorMessage, modKey } from '../lib/bridge';
 import { useLatest } from '../lib/hooks';
-import { noteTab, NoteTabShape, noteTabsWidth } from './graphics';
 import { TextDialog } from './item-dialogs';
 import { Menu, useToast } from './overlay';
-import { SecretWarning, Switch } from './primitives';
+import { IconButton, SecretWarning, Switch } from './primitives';
 
 const SAVE_DELAY_MS = 600;
-
-/** One tab. All of its shape is clickable, but not the corners where its neighbors are. */
-function TabFrame({
-  index,
-  className,
-  zIndex,
-  button,
-  children,
-}: {
-  index: number;
-  className: string;
-  zIndex: number;
-  button: ButtonHTMLAttributes<HTMLButtonElement>;
-  children?: ReactNode;
-}) {
-  const { x, width, padding, curve } = noteTab(index);
-  return (
-    <div className={`note-tab ${className}`} style={{ left: x, width, zIndex }}>
-      <NoteTabShape index={index} />
-      <button
-        type="button"
-        className="note-tab__title"
-        style={{ padding, clipPath: `path("${curve}Z")` }}
-        {...button}
-      />
-      {children}
-    </div>
-  );
-}
 
 interface Tab {
   /** Stable for the life of the screen, unlike the note id, which appears with the first save. */
@@ -180,7 +156,7 @@ export function Notes({
   notes: Note[];
   confirm: (title: string, text: string, action?: string) => Promise<boolean>;
 }) {
-  // After the first render the tabs live here: reloading them from the database while typing would lose text.
+  // After the first render the open notes live here: reloading them from the database while typing would lose text.
   const [tabs, setTabs] = useState<Tab[]>(() =>
     notes.length ? notes.map((n) => ({ key: n.id, body: n.body, visible: n.visible !== false })) : [newTab()],
   );
@@ -215,59 +191,66 @@ export function Notes({
   };
 
   return (
-    <section className="section notes">
-      <div className="section__head">
-        <h2 className="section__title">Notes</h2>
-      </div>
-      <div className="notes__scroll">
-        <div className="notes__tabs" style={{ width: noteTabsWidth(tabs.length + 1) }}>
-          {tabs.map((tab, i) => {
+    <div className="notes">
+      <nav className="notes__list" aria-label="Notes">
+        <div className="notes__head">
+          <h2 className="section__title">Notes</h2>
+          <span className="notes__count">{tabs.length}</span>
+          <IconButton label="New note" size="sm" className="notes__add" onClick={add}>
+            <Plus size={15} />
+          </IconButton>
+        </div>
+        <ul className="notes__items">
+          {tabs.map((tab) => {
             const on = tab.key === active.key;
             const title = noteTitle(tab.body);
+            const preview = notePreview(tab.body);
             return (
-              <TabFrame
-                key={tab.key}
-                index={i}
-                className={on ? 'note-tab--on' : ''}
-                zIndex={on ? tabs.length + 2 : tabs.length - i}
-                button={{
-                  'aria-current': on || undefined,
-                  title: title || 'New note',
-                  onClick: () => setActiveKey(tab.key),
-                  children: <span className="note-tab__label">{title || 'New note'}</span>,
-                }}
-              >
+              <li key={tab.key} className={`note-item ${on ? 'note-item--on' : ''}`}>
+                <button
+                  type="button"
+                  className="note-item__open"
+                  aria-current={on || undefined}
+                  onClick={() => setActiveKey(tab.key)}
+                >
+                  <span className="note-item__title">
+                    <span className="note-item__label">{title || 'New note'}</span>
+                    {!tab.visible && (
+                      <span
+                        className="note-item__hidden"
+                        role="img"
+                        aria-label="Hidden from Claude"
+                        title="Hidden from Claude"
+                      >
+                        <EyeOff size={12} />
+                      </span>
+                    )}
+                  </span>
+                  <span className={`note-item__preview ${preview ? '' : 'note-item__preview--empty'}`}>
+                    {preview || 'No text yet'}
+                  </span>
+                </button>
                 {(title || tabs.length > 1) && (
                   <button
                     type="button"
-                    className="note-tab__close"
-                    aria-label={`Delete note ${title}`}
+                    className="note-item__delete"
+                    aria-label={`Delete note ${title || 'New note'}`}
+                    title="Delete note"
                     onClick={() => void close(tab)}
                   >
-                    <X size={12} />
+                    <Trash2 size={13} />
                   </button>
                 )}
-              </TabFrame>
+              </li>
             );
           })}
-          <TabFrame
-            index={tabs.length}
-            className="note-tab--add"
-            zIndex={0}
-            button={{
-              'aria-label': 'New note',
-              title: 'New note',
-              onClick: add,
-              children: (
-                <span className="round-add round-add--sm">
-                  <Plus size={12} />
-                </span>
-              ),
-            }}
-          />
-        </div>
-      </div>
-      <div className="notes__card">
+        </ul>
+        <button type="button" className="notes__new" onClick={add}>
+          <Plus size={14} />
+          New note
+        </button>
+      </nav>
+      <div className="notes__editor">
         <NoteEditor
           key={active.key}
           body={active.body}
@@ -279,9 +262,19 @@ export function Notes({
           onVisible={(visible) => void changeVisible(active.key, visible)}
         />
         <SecretWarning value={noteToText(active.body)} />
+        <p className="notes__hint">Type / at the start of a line for blocks</p>
       </div>
-    </section>
+    </div>
   );
+}
+
+/** The text after the title line, for the list. */
+function notePreview(body: string): string {
+  const lines = noteToText(body)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return lines.slice(1).join(' ');
 }
 
 // ---------- Editor ----------
@@ -298,12 +291,17 @@ function NoteEditor({
   onVisible: (v: boolean) => void;
 }) {
   const onChangeRef = useLatest(onChange);
+  /** Set by the "/" menu while it is open: it takes the arrows, Enter and Escape. */
+  const slashKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, defaultProtocol: 'https' } }),
       TaskList,
       TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: 'Write down anything worth keeping.' }),
+      // The first line is the note's title (it is shown in the list), so it says so while empty.
+      Placeholder.configure({
+        placeholder: ({ pos }) => (pos === 0 ? 'Title' : 'Write down anything worth keeping.'),
+      }),
     ],
     content: parseNote(body) as JSONContent | null,
     editorProps: {
@@ -317,6 +315,10 @@ function NoteEditor({
           return true;
         },
         keydown: (view, event) => {
+          if (slashKeys.current?.(event)) {
+            event.preventDefault();
+            return true;
+          }
           // First Escape leaves the editor, the next one leaves the project.
           if (event.key !== 'Escape') return false;
           event.preventDefault();
@@ -329,21 +331,25 @@ function NoteEditor({
   });
 
   return (
-    <>
-      <Toolbar editor={editor}>
-        <span className="field__switch">
+    <div className="note-editor">
+      <Toolbar editor={editor} />
+      <div className="note-editor__page">
+        <span className="field__switch note-editor__visible">
           Visible to Claude
           <Switch checked={visible} onChange={onVisible} label="Visible to Claude" />
         </span>
-      </Toolbar>
-      <EditorContent editor={editor} className="notes__content" />
-    </>
+        <EditorContent editor={editor} className="notes__content" />
+      </div>
+      <SlashMenu editor={editor} keysRef={slashKeys} />
+    </div>
   );
 }
 
+// ---------- Formatting: a toolbar always above the text ----------
+
 const HEADINGS = [1, 2, 3] as const;
 
-function Toolbar({ editor, children }: { editor: Editor; children: ReactNode }) {
+function Toolbar({ editor }: { editor: Editor }) {
   const [linking, setLinking] = useState(false);
   const state = useEditorState({
     editor,
@@ -362,6 +368,7 @@ function Toolbar({ editor, children }: { editor: Editor; children: ReactNode }) 
       codeBlock: e.isActive('codeBlock'),
     }),
   });
+  const chain = () => editor.chain().focus();
 
   const tool = (label: string, Icon: LucideIcon, on: boolean, run: () => void) => (
     <button
@@ -376,7 +383,6 @@ function Toolbar({ editor, children }: { editor: Editor; children: ReactNode }) 
       <Icon size={16} />
     </button>
   );
-  const chain = () => editor.chain().focus();
 
   return (
     <div className="note-toolbar" role="toolbar" aria-label="Formatting">
@@ -386,7 +392,7 @@ function Toolbar({ editor, children }: { editor: Editor; children: ReactNode }) 
             label: 'Paragraph',
             selected: !state.heading,
             hint: state.heading ? undefined : <Check size={14} />,
-            onSelect: () => chain().setParagraph().run(),
+            onSelect: () => void chain().setParagraph().run(),
           },
           ...HEADINGS.map((level) => ({
             label: `Heading ${level}`,
@@ -416,8 +422,6 @@ function Toolbar({ editor, children }: { editor: Editor; children: ReactNode }) 
       {tool('Quote', TextQuote, state.blockquote, () => chain().toggleBlockquote().run())}
       {tool('Link', Link, state.link, () => setLinking(true))}
       {tool('Code block', SquareCode, state.codeBlock, () => chain().toggleCodeBlock().run())}
-      <span className="section__spacer" />
-      {children}
 
       {linking && (
         <TextDialog
@@ -443,3 +447,114 @@ function Toolbar({ editor, children }: { editor: Editor; children: ReactNode }) 
     </div>
   );
 }
+
+// ---------- Blocks: "/" at the start of a line ----------
+
+interface Block {
+  label: string;
+  icon: LucideIcon;
+  run: (editor: Editor) => void;
+}
+
+const BLOCKS: Block[] = [
+  { label: 'Text', icon: Pilcrow, run: (e) => e.chain().focus().setParagraph().run() },
+  { label: 'Heading 1', icon: Heading1, run: (e) => e.chain().focus().setHeading({ level: 1 }).run() },
+  { label: 'Heading 2', icon: Heading2, run: (e) => e.chain().focus().setHeading({ level: 2 }).run() },
+  { label: 'Heading 3', icon: Heading3, run: (e) => e.chain().focus().setHeading({ level: 3 }).run() },
+  { label: 'Bullet list', icon: List, run: (e) => e.chain().focus().toggleBulletList().run() },
+  { label: 'Numbered list', icon: ListOrdered, run: (e) => e.chain().focus().toggleOrderedList().run() },
+  { label: 'Task list', icon: ListChecks, run: (e) => e.chain().focus().toggleTaskList().run() },
+  { label: 'Quote', icon: TextQuote, run: (e) => e.chain().focus().toggleBlockquote().run() },
+  { label: 'Code block', icon: SquareCode, run: (e) => e.chain().focus().toggleCodeBlock().run() },
+];
+
+/** "/word" typed at the start of a line, where the menu of blocks opens. */
+function slashAt(e: Editor): { from: number; to: number; query: string } | null {
+  const { selection } = e.state;
+  if (!e.isFocused || !selection.empty) return null;
+  const { $from } = selection;
+  if (!$from.parent.isTextblock || $from.parent.type.name === 'codeBlock') return null;
+  const m = /^\/(\w*)$/.exec($from.parent.textBetween(0, $from.parentOffset, undefined, '￼'));
+  return m ? { from: $from.pos - m[0].length, to: $from.pos, query: m[1].toLowerCase() } : null;
+}
+
+function SlashMenu({
+  editor,
+  keysRef,
+}: {
+  editor: Editor;
+  keysRef: React.RefObject<((e: KeyboardEvent) => boolean) | null>;
+}) {
+  const slash = useEditorState({ editor, selector: ({ editor: e }) => slashAt(e), equalityFn: sameSlash });
+  // The highlighted block goes back to the first one whenever the typed word changes.
+  const [pick, setPick] = useState({ query: '', index: 0 });
+  const active = pick.query === slash?.query ? pick.index : 0;
+  const setActive = (update: (i: number) => number) => setPick({ query: slash?.query ?? '', index: update(active) });
+  // Escape closes the menu for this "/", typing on reopens it only after a new one.
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const [, redraw] = useState(0);
+  const items = slash ? BLOCKS.filter((b) => b.label.toLowerCase().includes(slash.query)) : [];
+  const open = !!slash && slash.from !== dismissed && items.length > 0;
+
+  // The menu is fixed on screen: follow the line while the page scrolls.
+  useEffect(() => {
+    if (!open) return;
+    const onScroll = () => redraw((n) => n + 1);
+    window.addEventListener('scroll', onScroll, true);
+    return () => window.removeEventListener('scroll', onScroll, true);
+  }, [open]);
+
+  const choose = (block: Block) => {
+    if (!slash) return;
+    editor.chain().focus().deleteRange({ from: slash.from, to: slash.to }).run();
+    block.run(editor);
+  };
+
+  const onKey = open
+    ? (e: KeyboardEvent) => {
+        if (e.key === 'ArrowDown') setActive((a) => (a + 1) % items.length);
+        else if (e.key === 'ArrowUp') setActive((a) => (a <= 0 ? items.length : a) - 1);
+        else if (e.key === 'Enter' || e.key === 'Tab') choose(items[Math.min(active, items.length - 1)]);
+        else if (e.key === 'Escape') setDismissed(slash.from);
+        else return false;
+        return true;
+      }
+    : null;
+  useLayoutEffect(() => {
+    keysRef.current = onKey;
+  });
+
+  if (!open) return null;
+  const at = editor.view.coordsAtPos(slash.from);
+  return createPortal(
+    <div
+      className="menu menu--bottom note-slash"
+      role="listbox"
+      aria-label="Blocks"
+      style={{ top: at.bottom + 6, left: at.left }}
+    >
+      {items.map((b, i) => (
+        <button
+          key={b.label}
+          type="button"
+          role="option"
+          aria-selected={i === active}
+          className={`menu__item ${i === active ? 'menu__item--active' : ''}`}
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()} // the editor keeps the focus and the "/"
+          onMouseEnter={() => setActive(() => i)}
+          onClick={() => choose(b)}
+        >
+          <span className="menu__icon">
+            <b.icon size={16} />
+          </span>
+          <span className="menu__label">{b.label}</span>
+        </button>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+const sameSlash = (a: ReturnType<typeof slashAt>, b: ReturnType<typeof slashAt>) =>
+  a === b || (!!a && !!b && a.from === b.from && a.to === b.to && a.query === b.query);

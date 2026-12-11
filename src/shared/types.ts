@@ -195,6 +195,9 @@ export type GitChangeKind = 'modified' | 'added' | 'deleted' | 'renamed' | 'untr
 export interface GitChange {
   path: string;
   kind: GitChangeKind;
+  /** Lines added and removed since the last commit. Missing for binary and untracked files. */
+  added?: number;
+  removed?: number;
 }
 
 export interface GitInfo {

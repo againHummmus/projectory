@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { openDatabase } from '../src/core/db';
 import { createProjectFiles } from '../src/core/detectors';
-import { getCommits, getGitInfo, parseLog, parseStatus, remoteToWebUrl } from '../src/core/git';
+import { getCommits, getGitInfo, parseLog, parseNumstat, parseStatus, remoteToWebUrl } from '../src/core/git';
 import { findProjectIcon } from '../src/core/icon';
 import { enlargedBy, icoSize } from '../src/core/image';
 import { copyLegacyData } from '../src/core/legacy';
@@ -668,6 +668,26 @@ describe('git branches', () => {
     expect(info?.moreCommits).toBe(true);
     expect(info?.commits.map((c) => c.subject)).toEqual(['three', 'two']);
   }, 20000);
+
+  it('counts the lines changed in each uncommitted file', async () => {
+    const dir = tempDir();
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd: dir,
+        stdio: 'pipe',
+      });
+    git('init', '-b', 'main');
+    fs.writeFileSync(path.join(dir, 'app.ts'), 'a\nb\nc\n');
+    git('add', '.');
+    git('commit', '-m', 'first');
+    fs.writeFileSync(path.join(dir, 'app.ts'), 'a\nB\nc\nd\n');
+    fs.writeFileSync(path.join(dir, 'new.ts'), 'x\n');
+    const info = await getGitInfo(dir);
+    expect(info?.changes).toEqual([
+      { path: 'app.ts', kind: 'modified', added: 2, removed: 1 },
+      { path: 'new.ts', kind: 'untracked' },
+    ]);
+  }, 20000);
 });
 
 describe('link preview parsing', () => {
@@ -732,6 +752,14 @@ describe('git parsing', () => {
     expect(parseStatus('# branch.head main\n# branch.ab +3 -0\n1 A. N... 0 0 0 a b added.ts\n').ahead).toBe(3);
     expect(parseStatus('1 A. N... 0 0 0 a b added.ts\n').changes[0].kind).toBe('added');
     expect(parseStatus('# branch.head (detached)\n').branch).toBeNull();
+  });
+
+  it('parses line counts', () => {
+    const stats = parseNumstat('42\t8\tsrc/app page.tsx\x000\t120\told.ts\x00-\t-\tlogo.png\x00');
+    expect([...stats]).toEqual([
+      ['src/app page.tsx', { added: 42, removed: 8 }],
+      ['old.ts', { added: 0, removed: 120 }],
+    ]);
   });
 
   it('parses log records', () => {
