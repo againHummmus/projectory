@@ -1,6 +1,6 @@
 {
   "name": "projectory",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "All your projects in one window, and Claude knows about them everything you do.",
   "main": "out/main/index.js",
   "scripts": {
