@@ -1,4 +1,4 @@
-import { ChevronRight, Folder, FolderX, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ChevronRight, Folder, FolderX, Plus, RefreshCw, Search, X } from '../ui/icons';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { technologyName, technologyTone } from '../../../shared/technologies';
 import {

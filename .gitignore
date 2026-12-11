@@ -6,3 +6,6 @@ release/
 .gallery/
 .store/
 .promo/
+
+# Agent skills installed locally (jakubkrehel/skills)
+.claude/skills/

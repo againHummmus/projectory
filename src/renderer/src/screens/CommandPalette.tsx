@@ -1,4 +1,4 @@
-import { ArrowRight, Lightbulb, RefreshCw, Search, Settings } from 'lucide-react';
+import { ArrowRight, Lightbulb, RefreshCw, Search, Settings } from '../ui/icons';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fuzzyScore } from '../../../shared/text';
 import type { ProjectSummary } from '../../../shared/types';

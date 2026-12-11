@@ -186,10 +186,23 @@ const SHOTS: Shot[] = [
   },
   {
     name: 'card-settings',
-    title: 'Card, Settings tab (members, sync and MCP access are placeholders)',
+    title: 'Card, Settings tab',
     scenario: 'card-full',
     steps: inTab('Settings'),
     height: 1500,
+  },
+  {
+    name: 'card-agent-doc',
+    title: 'Card, Notes tab: CLAUDE.md from the project folder, read-only',
+    scenario: 'card-full',
+    steps: inCard((p) => p.getByRole('button', { name: /^CLAUDE\.md/ }).click()),
+    height: 1100,
+  },
+  {
+    name: 'card-notes-list-hidden',
+    title: 'Card, Notes tab: list of notes hidden',
+    scenario: 'card-full',
+    steps: inCard((p) => p.getByRole('button', { name: 'Hide notes list' }).click()),
   },
   {
     name: 'card-note-format',

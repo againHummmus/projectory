@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { BrowserWindow, dialog, nativeImage, nativeTheme, shell } from 'electron';
 import { getActivity, mapLimit } from '../core/activity';
+import { AGENT_DOC_FILES } from '../core/agent-docs';
 import { createProjectFiles, detectStack } from '../core/detectors';
 import { getCommits } from '../core/git';
 import { findProjectIcon, ICON_MIME } from '../core/icon';
@@ -51,6 +52,26 @@ function readIcon(dir: string, minSize: number): string | null {
       return image.resize(width >= height ? { width: size } : { height: size }).toDataURL();
   }
   return `data:${ICON_MIME[ext]};base64,${data.toString('base64')}`;
+}
+
+/** A picked icon is copied into the database: at most this big before it is shrunk. */
+const MAX_ICON_BYTES = 4 * 1024 * 1024;
+const PICKABLE_ICONS = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'ico'];
+
+/** The image the user picked, ready to store: PNG and JPEG are shrunk to ICON_SIZE, other formats are kept as is. */
+function iconFromFile(file: string): { mime: string; data: Uint8Array } {
+  const ext = path.extname(file).toLowerCase();
+  const mime = ICON_MIME[ext];
+  if (!mime) throw new Error('Choose a PNG, JPEG, WebP, SVG or ICO image');
+  if (fs.statSync(file).size > MAX_ICON_BYTES) throw new Error('The image is larger than 4 MB');
+  const data = fs.readFileSync(file);
+  if (ext !== '.png' && ext !== '.jpg' && ext !== '.jpeg') return { mime, data };
+  const image = nativeImage.createFromBuffer(data);
+  if (image.isEmpty()) throw new Error('Could not read the image');
+  const { width, height } = image.getSize();
+  if (Math.max(width, height) <= ICON_SIZE) return { mime, data };
+  const resized = image.resize(width >= height ? { width: ICON_SIZE } : { height: ICON_SIZE });
+  return { mime: 'image/png', data: resized.toPNG() };
 }
 
 export interface MainContext {
@@ -317,12 +338,34 @@ export function createApi(ctx: MainContext): Api {
     },
 
     async getProjectIcon(id, minSize) {
+      const own = store.getProjectIcon(id);
+      if (own) return `data:${own.mime};base64,${Buffer.from(own.data).toString('base64')}`;
       const dir = store.getProject(id)?.path;
       try {
         return dir ? readIcon(dir, minSize) : null;
       } catch {
         return null; // an unreadable icon is the same as no icon
       }
+    },
+    async chooseProjectIcon(id) {
+      requireProject(id);
+      const win = ctx.getWindow();
+      const opts: Electron.OpenDialogOptions = {
+        properties: ['openFile'],
+        title: 'Project icon',
+        filters: [{ name: 'Images', extensions: PICKABLE_ICONS }],
+      };
+      const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      const file = res.canceled ? null : res.filePaths[0];
+      if (!file) return false;
+      const icon = iconFromFile(file);
+      store.setProjectIcon(id, icon.mime, icon.data);
+      changed();
+      return true;
+    },
+    async resetProjectIcon(id) {
+      store.clearProjectIcon(id);
+      changed();
     },
     async getCommits(id, branch, count) {
       const dir = requireProject(id).path;
@@ -434,6 +477,15 @@ export function createApi(ctx: MainContext): Api {
         changed();
       }
       return res;
+    },
+    async openAgentDoc(id, file) {
+      // Only the files the card shows: the window never names an arbitrary path to open.
+      if (!(AGENT_DOC_FILES as readonly string[]).includes(file)) return { ok: false, error: 'Unknown file' };
+      const folder = requireFolder(id);
+      if ('error' in folder) return folder.error;
+      const target = path.join(folder.dir, ...file.split('/'));
+      if (!fs.existsSync(target)) return { ok: false, error: `${file} is no longer in the project folder` };
+      return openInEditor(folder.dir, store.getSettings(), target);
     },
     async revealFolder(id) {
       const p = requireProject(id);

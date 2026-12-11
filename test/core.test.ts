@@ -259,6 +259,34 @@ describe('reader', () => {
     expect(claude.search('edited')).toHaveLength(1);
   });
 
+  it('hides a project from Claude everywhere when its MCP access is off, and only from Claude', async () => {
+    const id = reader.resolve('glisk').project!.id;
+    const claude = new ProjectReader(store, noActivity, 'claude');
+    store.updateProject(id, { mcpVisible: false });
+    expect(store.getProject(id)!.mcpVisible).toBe(false);
+    expect(reader.listSummaries().map((s) => s.id)).toContain(id);
+    expect(claude.listSummaries().map((s) => s.id)).not.toContain(id);
+    expect(await claude.getDetail(id)).toBeNull();
+    expect(claude.getTools(id)).toEqual([]);
+    expect(claude.resolve('glisk').project).toBeNull();
+    expect(claude.search('supabase')).toEqual([]);
+    expect(reader.search('supabase')).toHaveLength(1);
+    store.updateProject(id, { mcpVisible: true });
+    expect(claude.resolve('glisk').project?.id).toBe(id);
+  });
+
+  it('keeps the icon the user picked until it is reset', () => {
+    const id = reader.resolve('glisk').project!.id;
+    expect(store.getProject(id)!.customIconAt).toBeNull();
+    store.setProjectIcon(id, 'image/png', new Uint8Array([1, 2, 3]));
+    store.setProjectIcon(id, 'image/svg+xml', new Uint8Array([4, 5]));
+    expect(store.getProjectIcon(id)).toEqual({ mime: 'image/svg+xml', data: new Uint8Array([4, 5]) });
+    expect(reader.listSummaries().find((s) => s.id === id)!.customIconAt).not.toBeNull();
+    store.clearProjectIcon(id);
+    expect(store.getProjectIcon(id)).toBeNull();
+    expect(store.getProject(id)!.customIconAt).toBeNull();
+  });
+
   it('adds the manual stack to the detected one', () => {
     const idea = reader.resolve('tracker').project!;
     store.updateProject(idea.id, { manualStack: ['Expo', 'Supabase'] });
@@ -339,7 +367,7 @@ describe('migration v4', () => {
     const p = store.createProject({ name: 'x' });
     store.addNote(p.id, noteBody('Old note'));
     store.db.exec(
-      'ALTER TABLE notes DROP COLUMN visible; ALTER TABLE projects DROP COLUMN deleted_tools; PRAGMA user_version = 3',
+      'DROP TABLE project_icons; ALTER TABLE projects DROP COLUMN mcp_visible; ALTER TABLE notes DROP COLUMN visible; ALTER TABLE projects DROP COLUMN deleted_tools; PRAGMA user_version = 3',
     );
     store.close();
     const upgraded = new Store(openDatabase(file));
@@ -495,11 +523,15 @@ describe('deleting tools', () => {
     const old = new Store(openDatabase(file));
     const p = old.createProject({ name: 'Old' });
     old.addTool(p.id, tool({ name: 'API', type: 'server', target: 'localhost:8000' }));
-    old.db.exec('ALTER TABLE projects DROP COLUMN deleted_tools; PRAGMA user_version = 4');
+    old.db.exec(
+      'DROP TABLE project_icons; ALTER TABLE projects DROP COLUMN mcp_visible; ALTER TABLE projects DROP COLUMN deleted_tools; PRAGMA user_version = 4',
+    );
     old.close();
     // MCP never migrates, so it has to read the old database as it is.
     const readOnly = new Store(openDatabase(file, { readOnly: true }));
     expect(readOnly.getProject(p.id)!.deletedTools).toEqual([]);
+    expect(readOnly.getProject(p.id)).toMatchObject({ mcpVisible: true, customIconAt: null });
+    expect(readOnly.getProjectIcon(p.id)).toBeNull();
     readOnly.close();
     const store = new Store(openDatabase(file));
     store.deleteDetectedTool(p.id, 'unity');

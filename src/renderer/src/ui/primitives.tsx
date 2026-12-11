@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Copy, Loader2, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Loader2, TriangleAlert } from './icons';
 import {
   forwardRef,
   useEffect,

@@ -1,5 +1,5 @@
 // Pieces that show a project: icon, tiles, item cards, status pill and the "Open in…" button.
-import { Check, ChevronDown, CircleAlert, Info, Plus, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, Info, Plus, type IconComponent } from './icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Tone } from '../../../shared/technologies';
 import { normalizeUrl, serviceNameFromUrl } from '../../../shared/text';
@@ -67,19 +67,23 @@ function useImage(key: string | null, load: () => Promise<string | null>): strin
  */
 const ICON_ROOM = { sm: 52, md: 52, lg: 118 };
 
-/** The icon found in the project folder on a white plate, or the first letter of the name. */
+/** The icon the user picked or the one found in the project folder, on a white plate, or the first letter. */
 export function ProjectIcon({
   project: p,
   size = 'md',
 }: {
-  project: Pick<ProjectSummary, 'id' | 'path' | 'folderState' | 'name'>;
+  project: Pick<ProjectSummary, 'id' | 'path' | 'folderState' | 'name' | 'customIconAt'>;
   size?: 'sm' | 'md' | 'lg';
 }) {
   // A smaller picture would have to be enlarged.
   const minSize = Math.ceil(ICON_ROOM[size] * window.devicePixelRatio);
-  const icon = useImage(p.folderState === 'ok' ? `project:${p.id}:${p.path}:${minSize}` : null, () =>
-    api.getProjectIcon(p.id, minSize),
-  );
+  // The picked icon is shown at any size; a new pick changes the key, so the old picture is not reused.
+  const key = p.customIconAt
+    ? `project:${p.id}:own:${p.customIconAt}`
+    : p.folderState === 'ok'
+      ? `project:${p.id}:${p.path}:${minSize}`
+      : null;
+  const icon = useImage(key, () => api.getProjectIcon(p.id, minSize));
   const [broken, setBroken] = useState<string | null>(null);
   const letter = [...p.name.trim()][0]?.toUpperCase() ?? '?';
   if (icon && icon !== broken) {
@@ -240,7 +244,7 @@ export function ItemCard({
 }: {
   tile: ReactNode;
   name: string;
-  icon?: LucideIcon;
+  icon?: IconComponent;
   sub: string;
   error?: boolean;
   title?: string;

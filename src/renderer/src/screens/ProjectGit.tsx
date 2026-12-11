@@ -1,5 +1,5 @@
 // The "Git" tab of a project: uncommitted files with their line counts, and the commits of a branch.
-import { ArrowDown, BookMarked, Check, ChevronDown, CircleAlert, GitBranch } from 'lucide-react';
+import { ArrowDown, BookMarked, Check, ChevronDown, CircleAlert, GitBranch } from '../ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { normalizeUrl, prettyUrl } from '../../../shared/text';
 import type { GitChange, GitChangeKind, GitCommit, GitInfo, ProjectDetail } from '../../../shared/types';
@@ -11,6 +11,8 @@ import { Button } from '../ui/primitives';
 import type { Runner } from './ProjectCard';
 
 const COLLAPSED = 5;
+/** Collapsed rows from this index on are a faded hint, repeated in full when the list expands. */
+const FADED_FROM = 3;
 const EXPANDED = 50;
 /** Uncommitted files shown before "Show all". */
 const CHANGES_SHOWN = 5;
@@ -242,8 +244,13 @@ function Timeline({ projectId, git, branch }: { projectId: string; git: GitInfo;
   return (
     <div className={`timeline ${canExpand && !expanded ? 'timeline--faded' : ''}`}>
       <ol>
-        {commits.map((c) => (
-          <li key={c.hash} className="commit">
+        {commits.map((c, i) => (
+          // Collapsed, the last rows fade out as a hint that there are more; the button shows them in full.
+          <li
+            key={c.hash}
+            className="commit"
+            aria-hidden={canExpand && !expanded && i >= FADED_FROM ? true : undefined}
+          >
             <span className="commit__rail" aria-hidden />
             <span className="commit__kind" title={c.hash}>
               commit

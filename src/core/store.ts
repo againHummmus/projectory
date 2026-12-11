@@ -87,6 +87,8 @@ function toProject(r: Row): ProjectRecord {
     manualStack: strings(r.manual_stack),
     deletedTools: strings(r.deleted_tools),
     repoUrl: str(r.repo_url),
+    mcpVisible: r.mcp_visible == null ? true : !!r.mcp_visible,
+    customIconAt: strOrNull(r.icon_at),
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
   };
@@ -157,6 +159,25 @@ function toRoot(r: Row): Root {
 export class Store {
   constructor(readonly db: Db) {}
 
+  /**
+   * MCP never migrates, so a database the app has not opened since an update may have no project_icons yet.
+   * Checked once per Store.
+   */
+  private iconTable?: boolean;
+  private hasIconTable(): boolean {
+    this.iconTable ??= !!this.db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'project_icons'")
+      .get();
+    return this.iconTable;
+  }
+
+  /** A project row plus when its own icon was picked (the icon itself is loaded separately). */
+  private selectProject(): string {
+    return this.hasIconTable()
+      ? 'SELECT p.*, i.updated_at AS icon_at FROM projects p LEFT JOIN project_icons i ON i.project_id = p.id'
+      : 'SELECT p.*, NULL AS icon_at FROM projects p';
+  }
+
   close(): void {
     this.db.close();
   }
@@ -164,16 +185,16 @@ export class Store {
   // ---------- projects ----------
 
   listProjects(): ProjectRecord[] {
-    return (this.db.prepare('SELECT * FROM projects ORDER BY created_at').all() as Row[]).map(toProject);
+    return (this.db.prepare(`${this.selectProject()} ORDER BY p.created_at`).all() as Row[]).map(toProject);
   }
 
   getProject(id: string): ProjectRecord | null {
-    const r = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Row | undefined;
+    const r = this.db.prepare(`${this.selectProject()} WHERE p.id = ?`).get(id) as Row | undefined;
     return r ? toProject(r) : null;
   }
 
   findProjectByPath(p: string): ProjectRecord | null {
-    const r = this.db.prepare('SELECT * FROM projects WHERE path_key = ?').get(pathKey(p)) as Row | undefined;
+    const r = this.db.prepare(`${this.selectProject()} WHERE p.path_key = ?`).get(pathKey(p)) as Row | undefined;
     return r ? toProject(r) : null;
   }
 
@@ -207,6 +228,7 @@ export class Store {
     if (patch.manualStack !== undefined)
       set('manual_stack', JSON.stringify([...new Set(patch.manualStack.map((s) => s.trim()).filter(Boolean))]));
     if (patch.repoUrl !== undefined) set('repo_url', patch.repoUrl.trim());
+    if (patch.mcpVisible !== undefined) set('mcp_visible', patch.mcpVisible ? '1' : '0');
     if (sets.length) {
       set('updated_at', now());
       this.db.prepare(`UPDATE projects SET ${sets.join(', ')} WHERE id = ?`).run(...values, id);
@@ -221,6 +243,28 @@ export class Store {
     this.db
       .prepare('UPDATE projects SET path = ?, path_key = ?, updated_at = ? WHERE id = ?')
       .run(resolved, resolved ? pathKey(resolved) : null, now(), id);
+  }
+
+  /** The icon the user picked, or null. Its blob is read only here, never with the project list. */
+  getProjectIcon(projectId: string): { mime: string; data: Uint8Array } | null {
+    if (!this.hasIconTable()) return null;
+    const r = this.db.prepare('SELECT mime, data FROM project_icons WHERE project_id = ?').get(projectId) as
+      { mime: string; data: Uint8Array } | undefined;
+    return r ? { mime: r.mime, data: r.data } : null;
+  }
+
+  setProjectIcon(projectId: string, mime: string, data: Uint8Array): void {
+    const ts = now();
+    this.db
+      .prepare(
+        `INSERT INTO project_icons (id, project_id, mime, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (project_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`,
+      )
+      .run(randomUUID(), projectId, mime, data, ts, ts);
+  }
+
+  clearProjectIcon(projectId: string): void {
+    this.db.prepare('DELETE FROM project_icons WHERE project_id = ?').run(projectId);
   }
 
   deleteProject(id: string): void {

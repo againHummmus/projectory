@@ -26,11 +26,11 @@ export const TOOL_DESCRIPTIONS = {
     'hosting and CI configs, design files, package managers, links (production, staging…), ' +
     'local tools (editor, Unity and the ones the user added), ' +
     "services with links, MCP ids and notes on what they are for (database, design file, tracker, hosting…; for example the Supabase project id to pass to the user's Supabase MCP), " +
-    "the user's notes about the project and live git state (branch, list of uncommitted files, unpushed commits, recent commits, GitHub URL). " +
+    "the user's notes about the project, the project's own instructions for AI agents (CLAUDE.md, AGENTS.md, read from its folder) and live git state (branch, list of uncommitted files, unpushed commits, recent commits, GitHub URL). " +
     'Use it for any question about a specific project: its stack, where its database or design lives, which service does what, how to run it, what the user wrote down about it. ' +
     'Accepts the project name (case-insensitive, partial is fine) or id.',
   search:
-    "Full-text search across ALL projects: names, descriptions, stacks, links, folder groups, local tools, services (name, note, MCP id, link), the user's notes and README files. " +
+    "Full-text search across ALL projects: names, descriptions, stacks, links, folder groups, local tools, services (name, note, MCP id, link), the user's notes, CLAUDE.md / AGENTS.md and README files. " +
     'Use it when the user asks which project uses or mentions something ("which projects use Supabase?", "where did I write about the launch?", "what has a Stripe integration?"), ' +
     'or when it is unclear which project a question is about. Returns matching projects with snippets; then call get_project for details.',
 } as const;
@@ -105,6 +105,7 @@ export function formatDetail(p: ProjectDetail) {
     notes: p.notes
       .map((n) => ({ title: noteTitle(n.body), text: noteToMarkdown(n.body), updated: n.updatedAt.slice(0, 10) }))
       .filter((n) => n.text),
+    instruction_files: p.agentDocs.length ? p.agentDocs.map((d) => ({ file: d.file, text: d.text })) : undefined,
     repository_url: (!p.git?.webUrl && p.record.repoUrl) || undefined,
     git: p.git
       ? {

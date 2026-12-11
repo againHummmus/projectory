@@ -1,9 +1,9 @@
-import { Moon, Settings as SettingsIcon, Sun } from 'lucide-react';
+import { Moon, Settings as SettingsIcon, Sun } from './ui/icons';
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { type CrashReport, type Settings as SettingsT } from '../../shared/types';
 import { api, errorMessage, isMac, modKey } from './lib/bridge';
 import { plural } from './lib/format';
-import { useChange, useDarkTheme, useProjects, useShortcuts, withTransition } from './lib/hooks';
+import { suppressTransitions, useChange, useDarkTheme, useProjects, useShortcuts, withTransition } from './lib/hooks';
 import { CommandPalette } from './screens/CommandPalette';
 import { Onboarding } from './screens/Onboarding';
 import { ProjectCard } from './screens/ProjectCard';
@@ -119,7 +119,10 @@ function Shell({ settings, setSettings }: { settings: SettingsT; setSettings: (s
         </button>
         <button
           className={`theme-toggle ${dark ? 'theme-toggle--dark' : ''}`}
-          onClick={() => void updateSettings({ theme: dark ? 'light' : 'dark' })}
+          onClick={() => {
+            suppressTransitions();
+            void updateSettings({ theme: dark ? 'light' : 'dark' });
+          }}
           aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
           title={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
         >

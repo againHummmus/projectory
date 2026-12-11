@@ -1,6 +1,8 @@
 // The project's notes: a list on the left, a rich text editor on the right. Everything is saved automatically.
+// Below the notes, CLAUDE.md / AGENTS.md from the project folder: shown read-only, edited in the editor.
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
+import { Markdown } from '@tiptap/markdown';
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
 import {
@@ -9,6 +11,7 @@ import {
   ChevronDown,
   Code,
   EyeOff,
+  FileText,
   Heading1,
   Heading2,
   Heading3,
@@ -17,25 +20,28 @@ import {
   List,
   ListChecks,
   ListOrdered,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pilcrow,
+  SquareArrowOutUpRight,
   Plus,
   SquareCode,
   Strikethrough,
   TextQuote,
   Trash2,
   Underline,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconComponent,
+} from './icons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { noteTitle, noteToText, parseNote } from '../../../shared/notes';
 import { normalizeUrl } from '../../../shared/text';
-import type { Note } from '../../../shared/types';
+import type { AgentDoc, Note } from '../../../shared/types';
 import { api, errorMessage, modKey } from '../lib/bridge';
 import { useLatest } from '../lib/hooks';
 import { TextDialog } from './item-dialogs';
 import { Menu, useToast } from './overlay';
-import { IconButton, SecretWarning, Switch } from './primitives';
+import { Button, IconButton, SecretWarning, Switch } from './primitives';
 
 const SAVE_DELAY_MS = 600;
 
@@ -147,13 +153,29 @@ function useNoteSaver(projectId: string, notes: Note[]) {
   return { save, setVisible, remove };
 }
 
+const DOC_KEY = 'file:';
+/** Whether the list of notes is hidden: a preference of this window, the same for every project. */
+const LIST_HIDDEN_KEY = 'notes.listHidden';
+
+function useListHidden(): [boolean, (hidden: boolean) => void] {
+  const [hidden, setHidden] = useState(() => localStorage.getItem(LIST_HIDDEN_KEY) === '1');
+  const change = useCallback((value: boolean) => {
+    setHidden(value);
+    localStorage.setItem(LIST_HIDDEN_KEY, value ? '1' : '0');
+  }, []);
+  return [hidden, change];
+}
+
 export function Notes({
   projectId,
   notes,
+  agentDocs,
   confirm,
 }: {
   projectId: string;
   notes: Note[];
+  /** Live from the folder: they follow every reload of the card, unlike the notes. */
+  agentDocs: AgentDoc[];
   confirm: (title: string, text: string, action?: string) => Promise<boolean>;
 }) {
   // After the first render the open notes live here: reloading them from the database while typing would lose text.
@@ -162,7 +184,17 @@ export function Notes({
   );
   const [activeKey, setActiveKey] = useState(tabs[0].key);
   const { save, setVisible, remove } = useNoteSaver(projectId, notes);
+  const [listHidden, setListHidden] = useListHidden();
+  const hideButton = useRef<HTMLButtonElement>(null);
+  const showButton = useRef<HTMLButtonElement>(null);
+  /** The button pressed goes inert with its half of the sidebar: the focus moves to the one that takes its place. */
+  const toggleList = (hidden: boolean) => {
+    setListHidden(hidden);
+    requestAnimationFrame(() => (hidden ? showButton : hideButton).current?.focus());
+  };
   const active = tabs.find((t) => t.key === activeKey) ?? tabs[0];
+  // A file that left the folder gives its place back to the first note.
+  const activeDoc = agentDocs.find((d) => DOC_KEY + d.file === activeKey);
 
   const add = () => {
     const tab = newTab();
@@ -187,82 +219,132 @@ export function Notes({
     const rest = tabs.filter((t) => t.key !== tab.key);
     const next = rest.length ? rest : [newTab()];
     setTabs(next);
-    if (tab.key === active.key) setActiveKey(next[Math.max(0, Math.min(index, next.length) - 1)].key);
+    if (tab.key === activeKey) setActiveKey(next[Math.max(0, Math.min(index, next.length) - 1)].key);
   };
 
   return (
     <div className="notes">
-      <nav className="notes__list" aria-label="Notes">
-        <div className="notes__head">
-          <h2 className="section__title">Notes</h2>
-          <span className="notes__count">{tabs.length}</span>
-          <IconButton label="New note" size="sm" className="notes__add" onClick={add}>
+      {/* Both halves stay rendered, so the sidebar can slide between them; the hidden one is inert. */}
+      <div className={`notes__side ${listHidden ? 'notes__side--hidden' : ''}`}>
+        <div className="notes__rail" inert={!listHidden}>
+          <IconButton ref={showButton} label="Show notes list" size="sm" onClick={() => toggleList(false)}>
+            <PanelLeftOpen size={18} />
+          </IconButton>
+          <IconButton label="New note" size="sm" onClick={add}>
             <Plus size={15} />
           </IconButton>
         </div>
-        <ul className="notes__items">
-          {tabs.map((tab) => {
-            const on = tab.key === active.key;
-            const title = noteTitle(tab.body);
-            const preview = notePreview(tab.body);
-            return (
-              <li key={tab.key} className={`note-item ${on ? 'note-item--on' : ''}`}>
-                <button
-                  type="button"
-                  className="note-item__open"
-                  aria-current={on || undefined}
-                  onClick={() => setActiveKey(tab.key)}
-                >
-                  <span className="note-item__title">
-                    <span className="note-item__label">{title || 'New note'}</span>
-                    {!tab.visible && (
-                      <span
-                        className="note-item__hidden"
-                        role="img"
-                        aria-label="Hidden from Claude"
-                        title="Hidden from Claude"
-                      >
-                        <EyeOff size={12} />
-                      </span>
-                    )}
-                  </span>
-                  <span className={`note-item__preview ${preview ? '' : 'note-item__preview--empty'}`}>
-                    {preview || 'No text yet'}
-                  </span>
-                </button>
-                {(title || tabs.length > 1) && (
+        <nav className="notes__list" aria-label="Notes" inert={listHidden}>
+          <div className="notes__head">
+            <h2 className="section__title">Notes</h2>
+            <span className="notes__count">{tabs.length}</span>
+            <IconButton
+              ref={hideButton}
+              label="Hide notes list"
+              size="sm"
+              className="notes__hide"
+              onClick={() => toggleList(true)}
+            >
+              <PanelLeftClose size={18} />
+            </IconButton>
+          </div>
+          <ul className="notes__items">
+            {tabs.map((tab) => {
+              const on = !activeDoc && tab.key === active.key;
+              const title = noteTitle(tab.body);
+              const preview = notePreview(tab.body);
+              return (
+                <li key={tab.key} className={`note-item ${on ? 'note-item--on' : ''}`}>
                   <button
                     type="button"
-                    className="note-item__delete"
-                    aria-label={`Delete note ${title || 'New note'}`}
-                    title="Delete note"
-                    onClick={() => void close(tab)}
+                    className="note-item__open"
+                    aria-current={on || undefined}
+                    onClick={() => setActiveKey(tab.key)}
                   >
-                    <Trash2 size={13} />
+                    <span className="note-item__title">
+                      <span className="note-item__label">{title || 'New note'}</span>
+                      {!tab.visible && (
+                        <span
+                          className="note-item__hidden"
+                          role="img"
+                          aria-label="Hidden from Claude"
+                          title="Hidden from Claude"
+                        >
+                          <EyeOff size={12} />
+                        </span>
+                      )}
+                    </span>
+                    <span className={`note-item__preview ${preview ? '' : 'note-item__preview--empty'}`}>
+                      {preview || 'No text yet'}
+                    </span>
                   </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <button type="button" className="notes__new" onClick={add}>
-          <Plus size={14} />
-          New note
-        </button>
-      </nav>
+                  {(title || tabs.length > 1) && (
+                    <button
+                      type="button"
+                      className="note-item__delete"
+                      aria-label={`Delete note ${title || 'New note'}`}
+                      title="Delete note"
+                      onClick={() => void close(tab)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className="notes__new" onClick={add}>
+            <Plus size={14} />
+            New note
+          </button>
+          {agentDocs.length > 0 && (
+            <>
+              <h3 className="notes__group">In the project folder</h3>
+              <ul className="notes__items">
+                {agentDocs.map((doc) => {
+                  const on = doc === activeDoc;
+                  const preview = docPreview(doc.text);
+                  return (
+                    <li key={doc.file} className={`note-item ${on ? 'note-item--on' : ''}`}>
+                      <button
+                        type="button"
+                        className="note-item__open"
+                        aria-current={on || undefined}
+                        onClick={() => setActiveKey(DOC_KEY + doc.file)}
+                      >
+                        <span className="note-item__title">
+                          <FileText size={13} className="note-item__file" />
+                          <span className="note-item__label mono">{doc.file}</span>
+                        </span>
+                        {preview && <span className="note-item__preview">{preview}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </nav>
+      </div>
       <div className="notes__editor">
-        <NoteEditor
-          key={active.key}
-          body={active.body}
-          onChange={(body) => {
-            patch(active.key, { body });
-            save(active.key, body);
-          }}
-          visible={active.visible}
-          onVisible={(visible) => void changeVisible(active.key, visible)}
-        />
-        <SecretWarning value={noteToText(active.body)} />
-        <p className="notes__hint">Type / at the start of a line for blocks</p>
+        {activeDoc ? (
+          <AgentDocView key={activeDoc.file} projectId={projectId} doc={activeDoc} />
+        ) : (
+          <>
+            <NoteEditor
+              key={active.key}
+              body={active.body}
+              onChange={(body) => {
+                patch(active.key, { body });
+                save(active.key, body);
+              }}
+              visible={active.visible}
+              onVisible={(visible) => void changeVisible(active.key, visible)}
+            />
+            <SecretWarning value={noteToText(active.body)} />
+            <p className="notes__hint">Type / at the start of a line for blocks</p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -275,6 +357,76 @@ function notePreview(body: string): string {
     .map((l) => l.trim())
     .filter(Boolean);
   return lines.slice(1).join(' ');
+}
+
+/** First line of a Markdown file with its markup, for the list. */
+function docPreview(text: string): string {
+  const line = text.split('\n').find((l) => l.trim() && !/^(---|```|<!--)/.test(l.trim())) ?? '';
+  return line
+    .replace(/^\s*(#+|[-*>]|\d+\.)\s*/, '')
+    .replace(/[*_`]/g, '')
+    .trim();
+}
+
+// ---------- A file from the project folder, read-only ----------
+
+function AgentDocView({ projectId, doc }: { projectId: string; doc: AgentDoc }) {
+  const { show } = useToast();
+  const editor = useEditor(
+    {
+      extensions: [
+        StarterKit.configure({ link: { openOnClick: false } }),
+        TaskList,
+        TaskItem.configure({ nested: true }),
+        Markdown,
+      ],
+      content: doc.text,
+      contentType: 'markdown',
+      editable: false,
+      editorProps: {
+        attributes: { class: 'note-body note-body--file', 'aria-label': doc.file },
+        handleDOMEvents: {
+          click: (_view, event) => {
+            const link = (event.target as HTMLElement).closest('a');
+            if (!link) return false;
+            event.preventDefault();
+            // Relative links point into the project: only web addresses open from here.
+            if (/^https?:/i.test(link.getAttribute('href') ?? '')) void api.openUrl(link.href);
+            return true;
+          },
+        },
+      },
+    },
+    [doc.text],
+  );
+
+  const open = async () => {
+    try {
+      const res = await api.openAgentDoc(projectId, doc.file);
+      if (!res.ok) show(res.error, 'danger');
+    } catch (err) {
+      show(errorMessage(err), 'danger');
+    }
+  };
+
+  return (
+    <div className="note-editor">
+      <div className="note-toolbar doc-bar">
+        <FileText size={15} className="doc-bar__icon" />
+        <span className="doc-bar__file mono">{doc.file}</span>
+        <span className="doc-bar__hint">Read from the project folder. Claude sees it too.</span>
+        <Button
+          size="sm"
+          className="doc-bar__open"
+          icon={<SquareArrowOutUpRight size={14} />}
+          onClick={() => void open()}
+        >
+          Open in editor
+        </Button>
+      </div>
+      <EditorContent editor={editor} className="notes__content" />
+    </div>
+  );
 }
 
 // ---------- Editor ----------
@@ -370,7 +522,7 @@ function Toolbar({ editor }: { editor: Editor }) {
   });
   const chain = () => editor.chain().focus();
 
-  const tool = (label: string, Icon: LucideIcon, on: boolean, run: () => void) => (
+  const tool = (label: string, Icon: IconComponent, on: boolean, run: () => void) => (
     <button
       type="button"
       className={`note-tool ${on ? 'note-tool--on' : ''}`}
@@ -452,7 +604,7 @@ function Toolbar({ editor }: { editor: Editor }) {
 
 interface Block {
   label: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   run: (editor: Editor) => void;
 }
 

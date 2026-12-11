@@ -58,6 +58,10 @@ export interface Api {
   unlinkProject(id: string): Promise<void>;
   /** The project's first icon of at least `minSize` real pixels as a data URL, or null. */
   getProjectIcon(id: string, minSize: number): Promise<string | null>;
+  /** Asks for an image and keeps a copy of it as the project's icon. False when the dialog was cancelled. */
+  chooseProjectIcon(id: string): Promise<boolean>;
+  /** Goes back to the icon found in the project folder (or the letter). */
+  resetProjectIcon(id: string): Promise<void>;
   /** Commits of one local branch. */
   getCommits(id: string, branch: string, count: number): Promise<GitCommit[]>;
 
@@ -99,6 +103,8 @@ export interface Api {
   getOpenTargets(id: string): Promise<OpenTarget[]>;
   /** Opens the project folder in an app, or in the default editor. */
   openProject(id: string, app?: OpenAppId): Promise<ActionResult>;
+  /** Opens CLAUDE.md / AGENTS.md (a path from ProjectDetail.agentDocs) in the default editor, with its project. */
+  openAgentDoc(id: string, file: string): Promise<ActionResult>;
   revealFolder(id: string): Promise<void>;
   openUrl(url: string): Promise<void>;
   openDataFolder(): Promise<void>;
@@ -139,6 +145,8 @@ export const API_METHODS = [
   'relinkProject',
   'unlinkProject',
   'getProjectIcon',
+  'chooseProjectIcon',
+  'resetProjectIcon',
   'getCommits',
   'addLink',
   'updateLink',
@@ -161,6 +169,7 @@ export const API_METHODS = [
   'deleteService',
   'getOpenTargets',
   'openProject',
+  'openAgentDoc',
   'revealFolder',
   'openUrl',
   'openDataFolder',

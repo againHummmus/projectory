@@ -35,6 +35,10 @@ export interface ProjectRecord {
   deletedTools: string[];
   /** Typed by hand; used only while there is no local git remote. */
   repoUrl: string;
+  /** Off: Claude does not see the project at all (MCP lists, cards and search skip it). */
+  mcpVisible: boolean;
+  /** When the user picked their own icon; null means the icon is found in the folder. */
+  customIconAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,6 +49,7 @@ export interface ProjectPatch {
   status?: ProjectStatus;
   manualStack?: string[];
   repoUrl?: string;
+  mcpVisible?: boolean;
 }
 
 export const ENVIRONMENTS = ['production', 'staging', 'other'] as const;
@@ -240,7 +245,17 @@ export interface ProjectSummary {
   activity: ProjectActivity | null;
   /** Lowercased text of links, tools, services and notes for the list search. */
   keywords: string;
+  /** When the user picked their own icon; null means the icon comes from the folder. */
+  customIconAt: string | null;
   updatedAt: string;
+}
+
+/** An instruction file for AI agents in the project folder (CLAUDE.md, AGENTS.md), read live, never stored. */
+export interface AgentDoc {
+  /** Path inside the project folder, with forward slashes: "CLAUDE.md", ".claude/CLAUDE.md". */
+  file: string;
+  /** Markdown, as it is on disk. */
+  text: string;
 }
 
 export interface ProjectDetail extends ProjectSummary {
@@ -249,6 +264,8 @@ export interface ProjectDetail extends ProjectSummary {
   tools: ProjectTool[];
   services: Service[];
   notes: Note[];
+  /** Empty when there is no folder or no such file. */
+  agentDocs: AgentDoc[];
   /** null when there is no folder or no git repository. */
   git: GitInfo | null;
 }

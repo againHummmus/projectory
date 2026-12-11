@@ -58,6 +58,12 @@ function seed(file: string) {
   const carrot = store.createProject({ path: path.join(FIXTURES, 'expo-app') });
   store.updateProject(carrot.id, { status: 'paused' });
   store.createProject({ name: 'Habit tracker' });
+  // A folder with instructions for agents: shown as they are on disk.
+  const agentDir = path.join(path.dirname(file), 'orbit');
+  fs.mkdirSync(agentDir);
+  fs.writeFileSync(path.join(agentDir, 'CLAUDE.md'), '# Orbit\n\nRun pnpm dev on port 4100.\n');
+  fs.writeFileSync(path.join(agentDir, 'AGENTS.md'), 'Use the falcon query builder.\n');
+  store.createProject({ path: agentDir });
   store.close();
 }
 
@@ -96,7 +102,7 @@ describe('MCP tools', () => {
   it('list_projects returns all projects and filters by status', async () => {
     const client = await connectInMemory();
     const all = JSON.parse(textOf(await client.callTool({ name: 'list_projects', arguments: {} })));
-    expect(all.count).toBe(3);
+    expect(all.count).toBe(4);
     const paused = JSON.parse(
       textOf(await client.callTool({ name: 'list_projects', arguments: { status: 'paused' } })),
     );
@@ -118,6 +124,17 @@ describe('MCP tools', () => {
     expect(card.links).toEqual([{ name: 'production', url: 'https://glisk.app' }]);
     expect(card.local_tools.map((t: { name: string }) => t.name)).toContain('Blender');
     expect(JSON.stringify(card)).not.toMatch(/zebra|legacy (step|decision)/);
+  });
+
+  it('get_project includes CLAUDE.md and AGENTS.md from the folder, and search finds their text', async () => {
+    const client = await connectInMemory();
+    const card = JSON.parse(textOf(await client.callTool({ name: 'get_project', arguments: { project: 'orbit' } })));
+    expect(card.instruction_files).toEqual([
+      { file: 'CLAUDE.md', text: '# Orbit\n\nRun pnpm dev on port 4100.\n' },
+      { file: 'AGENTS.md', text: 'Use the falcon query builder.\n' },
+    ]);
+    const res = JSON.parse(textOf(await client.callTool({ name: 'search', arguments: { query: 'falcon' } })));
+    expect(res.results[0]).toMatchObject({ name: 'orbit', matches: [{ field: 'file:AGENTS.md' }] });
   });
 
   it('get_project explains when nothing matches', async () => {
@@ -171,7 +188,7 @@ describe.runIf(fs.existsSync(builtServer) && electronBin && fs.existsSync(electr
       const client = new Client({ name: 'e2e', version: '1' });
       await client.connect(transport);
       const res = JSON.parse(textOf(await client.callTool({ name: 'list_projects', arguments: {} })));
-      expect(res.count).toBe(3);
+      expect(res.count).toBe(4);
       // The built entry point must use the restricted reader too.
       const card = textOf(await client.callTool({ name: 'get_project', arguments: { project: 'glisk' } }));
       expect(card).toMatch(/Blender/);

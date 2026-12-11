@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check } from './icons';
 import { useLatest } from '../lib/hooks';
 import {
   createContext,

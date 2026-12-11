@@ -7,8 +7,8 @@ to Claude through a local read-only MCP server. UI is in English.
 read-only MCP. Do not add features outside this list (tasks, deploys, time tracking, cloud, MCP write, design tokens
 editor, people, domains…) unless the user explicitly asks — every new feature must answer a real pain after two weeks
 of use. The Figma activity feed also shows tasks and deploys: left out on purpose, they need third-party APIs and tokens.
-The cloud (members, sync, sharing), a project's own icon and MCP access per project are in the design but have no logic
-yet: they are placeholders from `renderer/lib/cloud-mock.ts` (a click says "Coming soon"). Keep every mock there.
+The cloud and other people in a project (members, invites, sync, sharing) are in the Figma design but were dropped:
+no avatars, roles or sync anywhere in the UI.
 
 **Design:** Figma page "Redesign" (light + dark). Tokens come from its variables (Scale, theme-light, theme-dark).
 Kept on purpose although the mockups do not have them: grouping by folder/status, MCP ID, link previews
@@ -49,6 +49,7 @@ src/core/     pure Node, no Electron. The single data layer used by BOTH main an
   reader.ts     read model: store + live disk/git data → ProjectSummary / ProjectDetail, resolve(), search()
   tools.ts      local tools: detects editor / Unity, merges them with the user's edits
   icon.ts       finds the project's own icon in its folder
+  agent-docs.ts reads CLAUDE.md / AGENTS.md from the project folder
   legacy.ts     first launch after the rename: copies the "Project Organizer" database
   scanner.ts    finds project folders under roots
   detectors/    stack detection: rules/ = one line per technology, other files = one file per parsed stack
@@ -58,7 +59,8 @@ src/core/     pure Node, no Electron. The single data layer used by BOTH main an
 src/main/     Electron main: window, IPC (api.ts implements Api), editor launch, MCP connect, crash logs
 src/preload/  exposes window.bridge = { api, on, platform } — methods listed in API_METHODS
 src/mcp/      MCP server (3 tools). Bundled standalone to out/mcp/server.cjs by vite.mcp.config.mts
-src/renderer/ React UI. styles/tokens.css = design tokens; ui/ = components (graphics.tsx = folder, mascot;
+src/renderer/ React UI. styles/tokens.css = design tokens; ui/ = components (icons.tsx = every UI icon, from
+              Hugeicons; graphics.tsx = folder, mascot;
               brands.tsx = Simple Icons registry; stack.tsx = tags; project.tsx = icons and logos; notes.tsx = TipTap
               editor; item-dialogs.tsx = link/tool/service dialogs); screens/ = screens (ProjectCard.tsx = project
               screen, its Git and Settings tabs in ProjectGit.tsx / ProjectSettings.tsx)
@@ -70,10 +72,14 @@ Rules:
   from disk live; a note's title (first line) and a link's environment (its name) are derived too. SQLite stores only
   manual fields. Editing a detected tool stores a copy with `detected_key`, which replaces it in the list. Deleting one
   adds its key to `projects.deleted_tools` (and removes the copy); "Add tool" offers to add it back. Every table has a UUID `id` and `updated_at` (future cloud sync).
-- **Claude sees what the user sees**, except tool, service and project notes with "Visible to Claude" off. UI (via main) and MCP
-  both read through `ProjectReader`; MCP passes `audience: 'claude'`, and hidden notes are removed in one place
+- **Claude sees what the user sees**, except tool, service and project notes with "Visible to Claude" off and projects
+  with "MCP access" off (Settings tab). UI (via main) and MCP both read through `ProjectReader`; MCP passes
+  `audience: 'claude'`, hidden projects are removed in one place (`records` / `record`) and hidden notes in another
   (`loadItems`). Never build a second read path for MCP. Hiding a note is saved at once, before any waiting text, and a
   draft hidden before its first save is created hidden.
+- **CLAUDE.md / AGENTS.md** (`core/agent-docs.ts`) are read live from the folder and shown read-only under the notes
+  ("In the project folder"), in MCP `get_project` (`instruction_files`) and in `search`. Never copied into SQLite, never
+  written: "Open in editor" opens the file with the project (`openAgentDoc` accepts only `AGENT_DOC_FILES`).
 - **Retired data:** `projects.next_step` and the `decisions` table are no longer shown anywhere (UI or MCP), but their
   data stays in the database. Do not drop them.
 - **MCP is read-only.** It opens SQLite with `readOnly: true`, per call. Three tools only: `list_projects`,
@@ -91,13 +97,16 @@ Rules:
 - **Stack tags:** color and logo depend only on the technology's name (`shared/technologies.ts`), never on the project
   or the position. Project cards and rows show up to three tags in one line (`FittedStack`), the rest is an accent
   "+N" with their names in a tooltip. The project screen shows all of them.
-- **Project icon:** only icons with enough real pixels for their place at the current display scale are shown (118 px
+- **Project icon:** an image the user picks in the Settings tab wins: a copy (PNG/JPEG shrunk to 320 px) is kept in
+  `project_icons`, the original file is not needed afterwards; "Reset" deletes the copy. Otherwise only icons with enough real pixels for their place at the current display scale are shown (118 px
   on the project screen, 52 px on cards; rows use the cards' limit so both views match), otherwise the next file is
   tried and then the letter. Real means without enlargement: a 20 px drawing saved as 180×180 is 20 px
   (`core/image.ts`).
 - **Logos:** programs use their own icon (`main/app-icon.ts`, `app.getFileIcon`) → Simple Icons → letter. Services use
   Simple Icons (by link, then by exact name) → site icon from the link preview → letter in a circle. Import only the
   icons listed in `brands.tsx`, and check an icon's title: slugs can belong to another brand ("sharp" is not C#).
+- **Icons:** Hugeicons (free set) only, imported from `ui/icons.tsx`, never from the package in a screen. Pick an icon by
+  its drawing: the names can say the opposite (Hugeicons' `PanelLeftClose` points right).
 - **Fonts** (Inter, Archivo) are bundled from @fontsource-variable. Nothing is loaded from the web.
 - **Note editor:** after the first render the open notes live in the component, not in the loaded card: never reset them
   from a reload. Saves go through one queue (`useNoteSaver`) and are flushed when the screen closes. The Notes tab stays

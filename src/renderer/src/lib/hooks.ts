@@ -117,12 +117,28 @@ export function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width;
 }
 
+let quietTimer: number | undefined;
+
+/**
+ * A theme swap changes every color at once: with their transitions on, the whole window smears. Called on the
+ * toggle (the swap comes back from main a moment later) and on the OS change itself.
+ */
+export function suppressTransitions() {
+  const root = document.documentElement;
+  root.classList.add('no-transitions');
+  window.clearTimeout(quietTimer);
+  quietTimer = window.setTimeout(() => root.classList.remove('no-transitions'), 300);
+}
+
 /** True while the dark theme is on screen, whether it was picked by hand or by the OS. */
 export function useDarkTheme(): boolean {
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   useEffect(() => {
     const query = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => setDark(query.matches);
+    const onChange = () => {
+      suppressTransitions();
+      setDark(query.matches);
+    };
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
   }, []);

@@ -1,4 +1,4 @@
-import { ArrowRight, Folder, FolderPlus, FolderSearch, X } from 'lucide-react';
+import { ArrowRight, Folder, FolderPlus, FolderSearch, X } from '../ui/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScanCandidate } from '../../../shared/types';
 import { api, bridge, errorMessage } from '../lib/bridge';

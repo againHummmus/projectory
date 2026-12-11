@@ -29,6 +29,7 @@ function summary(p: Partial<ProjectSummary> & Pick<ProjectSummary, 'id' | 'name'
     stack: [],
     activity: { lastActivity: ago(1), hasGit: true, branch: 'main', changedFiles: 0 },
     keywords: '',
+    customIconAt: null,
     updatedAt: ago(3),
     ...p,
   };
@@ -95,6 +96,8 @@ function detail(s: ProjectSummary, extra: Partial<ProjectDetail> = {}): ProjectD
       manualStack: [],
       deletedTools: [],
       repoUrl: '',
+      mcpVisible: true,
+      customIconAt: null,
       createdAt: ago(200),
       updatedAt: s.updatedAt,
     },
@@ -102,6 +105,7 @@ function detail(s: ProjectSummary, extra: Partial<ProjectDetail> = {}): ProjectD
     tools: [],
     services: [],
     notes: [],
+    agentDocs: [],
     git: null,
     ...extra,
   };
@@ -200,6 +204,8 @@ Object.assign(api, {
   listProjects: async () => PROJECTS,
   getProject: async (id: string) => (id === 'glisk' ? CARD : detail(PROJECTS.find((p) => p.id === id) ?? glisk)),
   getProjectIcon: async (id: string) => ICONS[id] ?? null,
+  chooseProjectIcon: async () => false,
+  resetProjectIcon: async () => {},
   getCommits: async () => COMMITS,
   startScan: async () => CANDIDATES,
   suggestRoots: async () => [ROOT],

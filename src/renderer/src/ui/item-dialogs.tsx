@@ -13,7 +13,7 @@ import {
   Trash2,
   TriangleAlert,
   X,
-} from 'lucide-react';
+} from './icons';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Tone } from '../../../shared/technologies';
 import { normalizeUrl, serviceNameFromUrl, serviceTypeFromUrl } from '../../../shared/text';
@@ -94,7 +94,7 @@ function Header({
   onClose: () => void;
 }) {
   return (
-    <header className="item-head">
+    <div className="item-head">
       {tile}
       <div className="item-head__titles">
         <div className="item-head__eyebrow">
@@ -106,7 +106,7 @@ function Header({
       </div>
       {children}
       <CloseButton onClose={onClose} />
-    </header>
+    </div>
   );
 }
 
@@ -173,10 +173,10 @@ function NoteField({
         <label className="field__label" htmlFor="item-note">
           Note
         </label>
-        <span className="field__switch">
+        <label className="field__switch">
           Visible to Claude
           <Switch checked={visible} onChange={onVisible} label="Visible to Claude" />
-        </span>
+        </label>
       </div>
       <textarea
         id="item-note"
@@ -729,7 +729,7 @@ export function LinkDialog({
   return (
     <ItemDialog onClose={onClose}>
       <form className="item-form" onSubmit={form.onSubmit}>
-        <header className="item-head">
+        <div className="item-head">
           <h2 id="item-title" className="item-head__title item-head__titles">
             {link ? 'Edit link' : 'Add link'}
           </h2>
@@ -739,7 +739,7 @@ export function LinkDialog({
             </IconButton>
           )}
           <CloseButton onClose={onClose} />
-        </header>
+        </div>
         <Field label="Name">
           <input
             className="input"
@@ -805,12 +805,12 @@ export function TextDialog({
   return (
     <ItemDialog onClose={onClose}>
       <form className="item-form" onSubmit={form.onSubmit}>
-        <header className="item-head">
+        <div className="item-head">
           <h2 id="item-title" className="item-head__title item-head__titles">
             {title}
           </h2>
           <CloseButton onClose={onClose} />
-        </header>
+        </div>
         <Field label={label} hint={hint}>
           <input
             className="input"

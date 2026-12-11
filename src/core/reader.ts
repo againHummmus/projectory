@@ -1,6 +1,7 @@
 // The single read model. The window (via main) and the MCP server both build what they show from here,
 // so Claude always sees exactly what the user sees.
 import fs from 'node:fs';
+import { readAgentDocs } from './agent-docs';
 import { createProjectFiles, detectStack, type ProjectFiles } from './detectors';
 import { getActivity, mapLimit } from './activity';
 import { getGitInfo } from './git';
@@ -13,6 +14,7 @@ import { fuzzyScore } from '../shared/text';
 import { folderGroup } from './paths';
 import { detectTools, mergeTools } from './tools';
 import {
+  type AgentDoc,
   type FolderState,
   type Note,
   type ProjectActivity,
@@ -30,7 +32,10 @@ import {
 export type ActivityProvider = (dir: string) => Promise<ProjectActivity>;
 export type StackProvider = (files: ProjectFiles) => StackInfo[];
 
-/** Claude gets the same data as the user, minus every note with "Visible to Claude" turned off. */
+/**
+ * Claude gets the same data as the user, minus every project and note with "Visible to Claude" / "MCP access"
+ * turned off.
+ */
 export type Audience = 'user' | 'claude';
 
 /** Everything the user typed about a project. */
@@ -67,6 +72,17 @@ export class ProjectReader {
     private readonly audience: Audience = 'user',
     private readonly stack: StackProvider = detectStack,
   ) {}
+
+  /** The only place where projects are listed, so a project hidden from Claude cannot leak through another method. */
+  private records(): ProjectRecord[] {
+    const all = this.store.listProjects();
+    return this.audience === 'claude' ? all.filter((r) => r.mcpVisible) : all;
+  }
+
+  private record(id: string): ProjectRecord | null {
+    const r = this.store.getProject(id);
+    return r && (this.audience === 'user' || r.mcpVisible) ? r : null;
+  }
 
   /** The only place where items are loaded, so a hidden note cannot leak through another method. */
   private loadItems(projectId?: string): (id: string) => ProjectItems {
@@ -131,6 +147,7 @@ export class ProjectReader {
       stack,
       activity: state === 'ok' ? activity : null,
       keywords,
+      customIconAt: record.customIconAt,
       updatedAt: record.updatedAt,
     };
   }
@@ -138,7 +155,7 @@ export class ProjectReader {
   listSummaries(activityById: Record<string, ProjectActivity> = {}): ProjectSummary[] {
     const itemsOf = this.loadItems();
     const roots = this.store.listRoots().map((r) => r.path);
-    return this.store.listProjects().map((r) => this.summarize(r, itemsOf(r.id), activityById[r.id] ?? null, roots));
+    return this.records().map((r) => this.summarize(r, itemsOf(r.id), activityById[r.id] ?? null, roots));
   }
 
   /** Summaries with live activity for every project (used by MCP; the window streams it instead). */
@@ -151,29 +168,31 @@ export class ProjectReader {
   }
 
   async getDetail(id: string): Promise<ProjectDetail | null> {
-    const record = this.store.getProject(id);
+    const record = this.record(id);
     if (!record) return null;
     const items = this.loadItems(id)(id);
     const base = this.summarize(record, items);
     let git = null;
+    let agentDocs: AgentDoc[] = [];
     const tools = this.mergedTools(record, items.tools);
     if (base.folderState === 'ok' && record.path) {
+      agentDocs = readAgentDocs(createProjectFiles(record.path));
       const [activity, info] = await Promise.all([this.activity(record.path), getGitInfo(record.path)]);
       base.activity = activity;
       git = info;
     }
-    return { ...base, record, ...items, tools, git };
+    return { ...base, record, ...items, tools, agentDocs, git };
   }
 
   /** Local tools alone: much cheaper than the whole card, which also runs git. */
   getTools(id: string): ProjectTool[] {
-    const record = this.store.getProject(id);
+    const record = this.record(id);
     return record ? this.mergedTools(record, this.loadItems(id)(id).tools) : [];
   }
 
   /** Detected tools the user deleted that are still found on disk, so they can be added back. */
   getDeletedTools(id: string): DetectedTool[] {
-    const record = this.store.getProject(id);
+    const record = this.record(id);
     return record ? this.detectedTools(record).filter((t) => record.deletedTools.includes(t.key)) : [];
   }
 
@@ -216,7 +235,7 @@ export class ProjectReader {
   search(query: string, limit = 20): SearchHit[] {
     const itemsOf = this.loadItems();
     const roots = this.store.listRoots().map((r) => r.path);
-    const docs: SearchDoc[] = this.store.listProjects().map((r) => {
+    const docs: SearchDoc[] = this.records().map((r) => {
       const items = itemsOf(r.id);
       const s = this.summarize(r, items, null, roots);
       const fields: SearchDoc['fields'] = [
@@ -247,7 +266,9 @@ export class ProjectReader {
         if (text) fields.push({ field: `note:${noteTitle(n.body)}`, text, weight: 4 });
       }
       if (s.folderState === 'ok' && r.path) {
-        const readme = readReadme(createProjectFiles(r.path), 100 * 1024);
+        const files = createProjectFiles(r.path);
+        for (const d of readAgentDocs(files)) fields.push({ field: `file:${d.file}`, text: d.text, weight: 2 });
+        const readme = readReadme(files, 100 * 1024);
         if (readme) fields.push({ field: 'readme', text: readme, weight: 1 });
       }
       return { projectId: r.id, projectName: s.name, fields };

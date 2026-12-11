@@ -1,9 +1,8 @@
-import { ExternalLink, FolderOpen, FolderX, Monitor, MoreHorizontal, Pencil, Plus, Trash2, Unlink } from 'lucide-react';
+import { ExternalLink, FolderOpen, FolderX, Monitor, MoreHorizontal, Pencil, Plus, Trash2, Unlink } from '../ui/icons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { linkEnvironment, normalizeUrl, prettyUrl } from '../../../shared/text';
 import type { DetectedTool, ProjectDetail, ProjectLink, ProjectTool, Service } from '../../../shared/types';
 import { api, bridge, errorMessage } from '../lib/bridge';
-import { MOCK_MEMBERS, NOT_READY } from '../lib/cloud-mock';
 import { useShortcuts } from '../lib/hooks';
 import {
   ENVIRONMENT_TONE,
@@ -21,7 +20,7 @@ import { BackLink, Button, Dot, IconButton, InlineText, Loading, NothingHere } f
 import { AddCard, ItemCard, ProjectIcon, ServiceTile, StatusSelect, ToolTile } from '../ui/project';
 import { StackChips } from '../ui/stack';
 import { GitPanel } from './ProjectGit';
-import { Avatar, SettingsPanel } from './ProjectSettings';
+import { SettingsPanel } from './ProjectSettings';
 
 /** Resolves false after showing the error, so a dialog can stay open. */
 export type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<boolean>;
@@ -129,7 +128,7 @@ export function ProjectCard({
               aria-labelledby="tab-notes-tab"
               hidden={tab !== 'notes'}
             >
-              <Notes projectId={id} notes={p.notes} confirm={confirm} />
+              <Notes projectId={id} notes={p.notes} agentDocs={p.agentDocs} confirm={confirm} />
             </div>
             {tab === 'git' && (
               <div className="tab-panel" role="tabpanel" id="tab-git" aria-labelledby="tab-git-tab">
@@ -168,26 +167,11 @@ function TopBar({
   onRelink: () => void;
   onDelete: () => void;
 }) {
-  const { show } = useToast();
   return (
     <div className="project-bar">
       <div className="project-bar__inner">
         <BackLink onClick={onBack} />
         <div className="project-bar__actions">
-          <div className="members" role="group" aria-label="Members">
-            {MOCK_MEMBERS.map((m) => (
-              <Avatar key={m.id} member={m} />
-            ))}
-            <button
-              type="button"
-              className="avatar avatar--add"
-              aria-label="Invite to the project"
-              title="Invite to the project"
-              onClick={() => show(NOT_READY)}
-            >
-              <Plus size={14} />
-            </button>
-          </div>
           <StatusSelect status={p.status} onChange={(status) => void run(() => api.updateProject(p.id, { status }))} />
           <Menu
             align="end"
@@ -225,7 +209,7 @@ function Hero({ project: p, run, confirm }: { project: ProjectDetail; run: Runne
   const update = (patch: Parameters<typeof api.updateProject>[1]) => run(() => api.updateProject(p.id, patch));
 
   return (
-    <header className="hero">
+    <div className="hero">
       <div className="hero__inner">
         <div className="hero__main">
           <ProjectIcon project={p} size="lg" />
@@ -275,7 +259,7 @@ function Hero({ project: p, run, confirm }: { project: ProjectDetail; run: Runne
           onSubmit={(v) => update({ manualStack: v.split(',') })}
         />
       )}
-    </header>
+    </div>
   );
 }
 

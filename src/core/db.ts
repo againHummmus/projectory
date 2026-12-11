@@ -162,6 +162,19 @@ const MIGRATIONS: Migration[] = [
   `ALTER TABLE notes ADD COLUMN visible INTEGER NOT NULL DEFAULT 1;`,
   // v5: keys of the detected tools the user deleted.
   `ALTER TABLE projects ADD COLUMN deleted_tools TEXT NOT NULL DEFAULT '[]';`,
+  // v6: a project can be hidden from Claude, and can have an icon the user picked (a copy of the image, so the
+  // original file may move or change).
+  `
+  ALTER TABLE projects ADD COLUMN mcp_visible INTEGER NOT NULL DEFAULT 1;
+  CREATE TABLE project_icons (
+    id          TEXT PRIMARY KEY,
+    project_id  TEXT NOT NULL UNIQUE REFERENCES projects(id) ON DELETE CASCADE,
+    mime        TEXT NOT NULL,
+    data        BLOB NOT NULL,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+  );
+  `,
 ];
 
 export interface OpenOptions {

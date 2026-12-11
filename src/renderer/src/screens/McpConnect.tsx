@@ -1,4 +1,4 @@
-import { ChevronDown, Monitor, Terminal, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Monitor, Terminal, type IconComponent } from '../ui/icons';
 import { useCallback, useEffect, useState } from 'react';
 import type { McpConnectionState, McpStatus, McpTarget } from '../../../shared/types';
 import { api } from '../lib/bridge';
@@ -6,7 +6,7 @@ import { useToast } from '../ui/overlay';
 import { Button, CopyButton, Dot, Spinner } from '../ui/primitives';
 import type { Tone } from '../../../shared/technologies';
 
-const TARGETS: { id: McpTarget; title: string; text: string; Icon: LucideIcon }[] = [
+const TARGETS: { id: McpTarget; title: string; text: string; Icon: IconComponent }[] = [
   { id: 'code', title: 'Claude Code', text: 'In every session, in any repository', Icon: Terminal },
   { id: 'desktop', title: 'Claude Desktop', text: 'In the Claude desktop app', Icon: Monitor },
 ];

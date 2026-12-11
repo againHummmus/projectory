@@ -1,4 +1,4 @@
-import { Folder, FolderOpen, FolderPlus, Monitor, Moon, RefreshCw, Sun, X } from 'lucide-react';
+import { Folder, FolderOpen, FolderPlus, Monitor, Moon, RefreshCw, Sun, X } from '../ui/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { type AppInfo, type Root, type Settings as SettingsT, type ThemeSetting } from '../../../shared/types';
 import { api, errorMessage } from '../lib/bridge';

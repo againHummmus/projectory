@@ -35,6 +35,7 @@ function summary(p: Partial<ProjectSummary> & Pick<ProjectSummary, 'id' | 'name'
     stack: [],
     activity: { lastActivity: ago(1), hasGit: true, branch: 'main', changedFiles: 0 },
     keywords: '',
+    customIconAt: null,
     updatedAt: ago(3),
     ...p,
   };
@@ -80,6 +81,8 @@ function detail(s: ProjectSummary, extra: Partial<ProjectDetail> = {}): ProjectD
       manualStack: [],
       deletedTools: [],
       repoUrl: '',
+      mcpVisible: true,
+      customIconAt: null,
       createdAt: ago(200),
       updatedAt: s.updatedAt,
     },
@@ -87,6 +90,7 @@ function detail(s: ProjectSummary, extra: Partial<ProjectDetail> = {}): ProjectD
     tools: [],
     services: [],
     notes: [],
+    agentDocs: [],
     git: null,
     ...extra,
   };
@@ -143,6 +147,10 @@ const FULL_CARD = detail(byId('glisk'), {
   notes: [
     note('n1', doc('Release checklist', 'Bump the build number, then run eas submit for iOS.')),
     note('n2', doc('Private', 'Only for me: pricing ideas.'), false),
+  ],
+  agentDocs: [
+    { file: 'CLAUDE.md', text: '# Glisk\n\nHabit tracker with a home screen widget. Expo + Supabase.\n\n## Commands\n\n```\nnpm run ios      # dev build on the simulator\nnpm test\n```\n\n## Rules\n\n- Habits live in **one store** (`src/store.ts`).\n- Never call Supabase from components: use `src/api/`.\n- See [Expo docs](https://docs.expo.dev) for widget setup.\n' },
+    { file: 'AGENTS.md', text: 'Same rules as CLAUDE.md. Run `npm test` before every commit.\n' },
   ],
   git: {
     branch: 'feat/widget',
@@ -261,6 +269,8 @@ const BASE: Api = {
   relinkProject: async () => false,
   unlinkProject: async () => {},
   getProjectIcon: async (id) => (id === 'glisk' ? ICON : null),
+  chooseProjectIcon: async () => false,
+  resetProjectIcon: async () => {},
   getCommits: async () => COMMITS,
   addLink: async (projectId, input) => ({ ...input, id: 'lx', projectId, position: 9, createdAt: ago(0), updatedAt: ago(0) }),
   updateLink: async () => {},
@@ -286,6 +296,7 @@ const BASE: Api = {
     { id: 'cursor', label: 'Cursor', icon: null },
   ],
   openProject: async () => ({ ok: true }),
+  openAgentDoc: async () => ({ ok: true }),
   revealFolder: async () => {},
   openUrl: async () => {},
   openDataFolder: async () => {},

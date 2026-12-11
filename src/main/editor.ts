@@ -160,7 +160,13 @@ async function openInUnity(dir: string): Promise<ActionResult> {
   return ok ? { ok: true } : { ok: false, error: `Unity ${unity.version} failed to start` };
 }
 
-export async function openInApp(app: OpenAppId, dir: string, settings: Settings): Promise<ActionResult> {
+/** `file`, inside `dir`, is opened too: editors show it in the project's window. */
+export async function openInApp(app: OpenAppId, dir: string, settings: Settings, file?: string): Promise<ActionResult> {
+  // Unity and a custom command know only folders: the file goes to the app the system opens it with.
+  if (file && (app === 'unity' || app === 'custom')) {
+    const error = await shell.openPath(file);
+    return error ? { ok: false, error } : { ok: true };
+  }
   if (app === 'unity') return openInUnity(dir);
 
   if (app === 'custom') {
@@ -172,11 +178,11 @@ export async function openInApp(app: OpenAppId, dir: string, settings: Settings)
 
   const editor = EDITORS[app];
   if (!editor) return { ok: false, error: 'Unknown app' };
-  if (await runDetached(`${editor.cli} ${quote(dir)}`)) return { ok: true };
+  if (await runDetached(`${editor.cli} ${quote(dir)}${file ? ` ${quote(file)}` : ''}`)) return { ok: true };
 
   // CLI is not in PATH (common on macOS for GUI apps): fall back to the editor's URL scheme.
   try {
-    await shell.openExternal(`${editor.scheme}://file/${encodeURI(dir.replace(/\\/g, '/'))}`);
+    await shell.openExternal(`${editor.scheme}://file/${encodeURI((file ?? dir).replace(/\\/g, '/'))}`);
     return { ok: true };
   } catch {
     return {
@@ -186,7 +192,8 @@ export async function openInApp(app: OpenAppId, dir: string, settings: Settings)
   }
 }
 
-export const openInEditor = (dir: string, settings: Settings) => openInApp(settings.editor, dir, settings);
+export const openInEditor = (dir: string, settings: Settings, file?: string) =>
+  openInApp(settings.editor, dir, settings, file);
 
 /** "VS Code" -> vscode; null when the name is not an editor we know. */
 function editorByName(name: string): EditorId | null {
